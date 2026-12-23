@@ -70,6 +70,9 @@ Source of truth: `SPEC.md` (approved 2026-12-23). Status: `[ ]` todo · `[~]` in
     Desktop, so it is disabled as KNOWN_NOISY.
   - Real CI runner audits (ci.yml step): the first runs found false HIGHs on Ubuntu snapd and the Azure agent, and
     plantable LOWs on elevated Windows. After the fixes: Linux 124 / macOS 18 / Windows 320 entries, all clean.
-- [ ] T5.8 Multi-layer deobfuscation with decode-chain evidence
+- [x] T5.8 Multi-layer deobfuscation with decode-chain evidence
+  - Verified: 4 layered samples, each encoded and decoded back by a real tool (GNU gzip/base64, .NET DeflateStream,
+    Node), are detected only after decoding. 0 findings on 40,014 real files (2.1 GB: Python stdlib, Windows scripts,
+    installed apps' JS/JSON/HTML). Benchmark cold 2.5 s, the same as before T5.8.
 - [ ] T5.9 Rule-pack integrity manifest
 - [x] T5.10 False-positive + speed pass from the real System32 scan (rule tightening, process pool, gc fix)
