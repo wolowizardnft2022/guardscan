@@ -786,3 +786,94 @@ def deps(
             "Pipfile.lock, requirements*.txt)"
         )
     raise typer.Exit(2 if result.errors and not result.results else exit_code(report, threshold))
+
+
+@app.command()
+def host(
+    show_all: Annotated[bool, typer.Option("--all", help="Also list clean entries signed by the OS vendor.")] = False,
+    fail_on: Annotated[str, typer.Option(help="Exit 1 if any finding is at/above this severity.")] = "high",
+    min_severity: Annotated[str, typer.Option(help="Hide findings below this severity.")] = "low",
+    json_out: Annotated[bool, typer.Option("--json", help="Print every entry as JSON to stdout.")] = False,
+    ascii_mode: Ascii = False,
+    data_dir: DataDir = None,
+) -> None:
+    """Audit this machine's autostart/persistence entries (read-only) and scan what each one runs."""
+    import json as json_mod
+    from datetime import UTC, datetime
+
+    from guardscan import persistence
+
+    threshold, floor = _severity(fail_on), _severity(min_severity)
+    out, err, ascii_safe = _consoles(ascii_mode)
+    home = resolve_data_dir(data_dir)
+    started = datetime.now(UTC)
+    scanner = engine.Scanner(ScanConfig(root=Path.cwd(), data_dir=home))
+    with err.status("reading autostart locations...") as status:
+        entries = persistence.collect()
+        status.update(f"scanning the targets of {len(entries)} autostart entries...")
+        persistence.audit(entries, scanner, on_progress=lambda d, t: status.update(f"scanning targets {d}/{t}..."))
+    finished = datetime.now(UTC)
+    report = ScanReport(
+        root=f"persistence audit ({sys.platform})",
+        started_at=started.isoformat(timespec="seconds"),
+        finished_at=finished.isoformat(timespec="seconds"),
+        duration_ms=int((finished - started).total_seconds() * 1000),
+        files_total=len(entries),
+        files_scanned=len(entries),
+        files_cached=0,
+        results=[FileResult(path=e.label, size=0, findings=e.findings) for e in entries],
+        skipped=[],
+        ruleset_digest=scanner.digest,
+    )
+    if json_out:
+        payload = {
+            "format": "guardscan-host/1",
+            "platform": sys.platform,
+            "summary": report.file_counts(),
+            "entries": [
+                {
+                    "kind": e.kind,
+                    "name": e.name,
+                    "location": e.location,
+                    "line": e.line,
+                    "command": e.command,
+                    "target": e.target,
+                    "target_exists": e.exists,
+                    "enabled": e.enabled,
+                    "signer": e.signer,
+                    "verdict": e.verdict,
+                    "findings": [f.model_dump(mode="json") for f in e.findings if f.severity.rank >= floor.rank],
+                }
+                for e in entries
+            ],
+        }
+        sys.stdout.write(json_mod.dumps(payload, indent=2) + "\n")
+        raise typer.Exit(exit_code(report, threshold))
+
+    vendor = (
+        "valid: Microsoft Windows",
+        "valid: Microsoft Corporation",
+        "valid: Microsoft Windows Publisher",
+        "valid: Software Signing",
+        "valid: Apple",
+    )
+    shown = [e for e in entries if show_all or e.verdict != "clean" or not e.signer.startswith(vendor)]
+    rank = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3, "target missing": 4, "clean": 5}
+    shown.sort(key=lambda e: (rank.get(e.verdict, 5), e.kind, e.name.lower()))
+    rows = [
+        [e.verdict, e.kind + ("" if e.enabled else " (disabled)"), e.name, e.target or e.command, e.signer or "-"]
+        for e in shown
+    ]
+    terminal.print_rows(
+        out,
+        "Autostart entries",
+        ["Verdict", "Kind", "Name", "Runs", "Signature"],
+        rows,
+        ascii_mode=ascii_safe,
+        empty="No autostart entries found.",
+    )
+    hidden = len(entries) - len(shown)
+    if hidden:
+        err.print(f"{hidden} clean entries signed by the OS vendor hidden (--all to list them)")
+    terminal.render(report, out, min_severity=floor, ascii_mode=ascii_safe)
+    raise typer.Exit(exit_code(report, threshold))

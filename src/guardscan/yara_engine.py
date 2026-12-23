@@ -142,12 +142,19 @@ def load_engine(
     return engine
 
 
+# Community rules verified to hit legitimate software broadly, disabled for every installed pack (with evidence).
+KNOWN_NOISY: dict[str, str] = {
+    "CAPE_Hijackloaderstub": "matches every Squirrel.Windows launcher stub ('\\app-' + stub code): verified "
+    "2026-12-23 on validly signed GitHub Desktop and Wispr Flow",
+}
+
+
 def _community_disabled(folder: Path) -> frozenset[str]:
     try:
         manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
-        return frozenset(manifest.get("disabled", {}))
+        return frozenset(manifest.get("disabled", {})) | frozenset(KNOWN_NOISY)
     except (OSError, ValueError, AttributeError):
-        return frozenset()
+        return frozenset(KNOWN_NOISY)
 
 
 def _store_compiled(rules: Any, cache_dir: Path, target: Path) -> None:

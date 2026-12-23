@@ -10,10 +10,27 @@ from guardscan.context import FileContext
 from guardscan.host.common import hidden_payload
 from guardscan.models import Finding, Severity
 
+# Where distributions install their setuid tools (mount, sudo, passwd...). /bin is often a symlink to /usr/bin,
+# so the real path is compared.
+SYSTEM_DIRS = (
+    "/usr/bin/",
+    "/usr/sbin/",
+    "/bin/",
+    "/sbin/",
+    "/usr/lib/",
+    "/usr/lib64/",
+    "/usr/libexec/",
+    "/lib/",
+    "/lib64/",
+    "/snap/",
+    "/usr/local/bin/",
+    "/usr/local/sbin/",
+)
+
 
 def suid_findings(ctx: FileContext, mode: int) -> list[Finding]:
     bits = [label for flag, label in ((stat.S_ISUID, "SUID"), (stat.S_ISGID, "SGID")) if mode & flag]
-    if not bits:
+    if not bits or os.path.realpath(ctx.path).startswith(SYSTEM_DIRS):
         return []
     return [
         ctx.finding(

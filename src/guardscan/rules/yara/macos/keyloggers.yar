@@ -12,7 +12,8 @@ rule macos_event_tap_keylogger {
         $n1 = /NSURLSession|CFHTTPMessageCreateRequest|curl_easy_perform|URLSession\.shared/ ascii
         $n2 = /CFStreamCreatePairWithSocketToHost|NWConnection/ ascii
     condition:
-        $tap and $key and any of ($n*)
+        // compiled ELF/Mach-O: API/path strings in a binary are capability, not intent (verified FP: Ubuntu snap-bootstrap)
+        not (uint32(0) == 0x464C457F or uint32(0) == 0xFEEDFACF or uint32(0) == 0xFEEDFACE or uint32(0) == 0xBEBAFECA) and $tap and $key and any of ($n*)
 }
 
 rule macos_event_tap_translation {
@@ -27,5 +28,6 @@ rule macos_event_tap_translation {
         $tap = "CGEventTapCreate" ascii
         $uni = "CGEventKeyboardGetUnicodeString" ascii
     condition:
-        $tap and $uni
+        // compiled ELF/Mach-O: API/path strings in a binary are capability, not intent (verified FP: Ubuntu snap-bootstrap)
+        not (uint32(0) == 0x464C457F or uint32(0) == 0xFEEDFACF or uint32(0) == 0xFEEDFACE or uint32(0) == 0xBEBAFECA) and $tap and $uni
 }

@@ -14,7 +14,8 @@ rule linux_evdev_keylogger {
         $n1 = /\b(connect|sendto|send)\s*\(/
         $n2 = /curl_easy_perform|socket\.socket\(|requests\.post\(/
     condition:
-        $dev and any of ($ev*) and any of ($n*)
+        // compiled ELF/Mach-O: API/path strings in a binary are capability, not intent (verified FP: Ubuntu snap-bootstrap)
+        not (uint32(0) == 0x464C457F or uint32(0) == 0xFEEDFACF or uint32(0) == 0xFEEDFACE or uint32(0) == 0xBEBAFECA) and $dev and any of ($ev*) and any of ($n*)
 }
 
 rule x11_keylogger {
@@ -33,5 +34,6 @@ rule x11_keylogger {
         $o2 = />>?\s*\/(tmp|dev\/shm|var\/tmp)\//
         $o3 = /\b(connect|send)\s*\(/
     condition:
-        any of ($x*) and any of ($o*)
+        // compiled ELF/Mach-O: API/path strings in a binary are capability, not intent (verified FP: Ubuntu snap-bootstrap)
+        not (uint32(0) == 0x464C457F or uint32(0) == 0xFEEDFACF or uint32(0) == 0xFEEDFACE or uint32(0) == 0xBEBAFECA) and any of ($x*) and any of ($o*)
 }

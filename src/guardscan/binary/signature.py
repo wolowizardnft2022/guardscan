@@ -305,10 +305,11 @@ def _catalog(path: Path) -> Signature | None:
 
 
 # ------------------------------------------------------------------------------------------- policy
-# Capability heuristics (imports, section entropy): a validly signed binary is accountable to a certificate
-# holder, so these become INFO. YARA, community rules and hash intelligence are never softened: known signed
-# malware still trips them.
-SOFTENED_ENGINES = frozenset({"pe", "macho", "elf"})
+# Capability heuristics (imports, section entropy, guardscan's own behaviour YARA rules such as "embeds a
+# schtasks /create command"): a validly signed binary is accountable to a certificate holder, so these become INFO.
+# Community malware-family rules and hash intelligence are never softened: known signed malware still trips them.
+SOFTENED_ENGINES = frozenset({"pe", "macho", "elf", "yara"})  # "yara" = guardscan's own behaviour rules only;
+# community malware-family rules are engine "yara-community" and are never softened.
 
 
 def has_embedded_signature(data: bytes) -> bool:

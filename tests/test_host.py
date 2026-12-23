@@ -66,3 +66,16 @@ def test_plain_file_has_no_host_findings(tmp_path: Path) -> None:
     target = tmp_path / "plain.txt"
     target.write_text("hello")
     assert _check(target) == {}
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX paths; the SUID check only runs on Linux/BSD")
+def test_suid_in_system_dirs_is_not_flagged() -> None:
+    import stat as stat_mod
+    from pathlib import Path
+
+    from guardscan.context import FileContext
+    from guardscan.host import posix
+
+    mode = stat_mod.S_IFREG | stat_mod.S_ISUID | 0o755
+    assert posix.suid_findings(FileContext(Path("/usr/bin/mount"), "mount", b""), mode) == []
+    assert posix.suid_findings(FileContext(Path("/home/u/.x/run"), "run", b""), mode)[0].rule_id == "GS-HOST-010"

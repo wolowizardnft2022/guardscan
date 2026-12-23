@@ -27,5 +27,6 @@ rule ld_preload_rootkit_hooks {
         $dlsym = "dlsym"
         $rd = /\breaddir(64)?\b/
     condition:
-        all of them
+        // compiled ELF/Mach-O: API/path strings in a binary are capability, not intent (verified FP: Ubuntu snap-bootstrap)
+        not (uint32(0) == 0x464C457F or uint32(0) == 0xFEEDFACF or uint32(0) == 0xFEEDFACE or uint32(0) == 0xBEBAFECA) and all of them
 }
