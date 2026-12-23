@@ -11,7 +11,7 @@ from concurrent.futures.process import BrokenProcessPool
 from datetime import UTC, datetime
 from functools import cached_property
 
-from guardscan import __version__, analyzers, archive, binary, office, pdf
+from guardscan import __version__, analyzers, archive, binary, deobf, office, pdf
 from guardscan.binary import signature
 from guardscan.config import ScanConfig
 from guardscan.context import FileContext
@@ -22,7 +22,7 @@ from guardscan.walker import WalkEntry, walk
 from guardscan.yara_engine import YaraEngine, load_engine
 
 HEAD_BYTES = 64 * 1024
-ANALYZERS_REVISION = 6  # bump whenever detection logic changes, so cached verdicts are recomputed
+ANALYZERS_REVISION = 7  # bump whenever detection logic changes, so cached verdicts are recomputed
 SIGNED_KINDS = frozenset({"pe", "macho", "macho-fat"})
 # The analyzers and yara-x both hold the GIL (measured: 12 threads = 1 thread on real DLLs), so big scans use
 # worker processes; each loads the compiled rules once (~1 s), which only pays off above this much new data.
@@ -78,7 +78,9 @@ class Scanner:
             note=f"over --max-file-mb ({self.cfg.max_file_mb:g} MB): name/magic checks only" if oversized else None,
         )
 
-    def content_findings(self, ctx: FileContext, host: Detector | None = None, depth: int = 0) -> list[Finding]:
+    def content_findings(
+        self, ctx: FileContext, host: Detector | None = None, depth: int = 0, *, deobfuscate: bool = True
+    ) -> list[Finding]:
         """All detectors over in-memory bytes; never touches the file system (used by fix and the rule gate)."""
         detectors: list[Detector] = [binary.inspect] if host is None else [binary.inspect, host]
         if not ctx.truncated:
@@ -92,6 +94,10 @@ class Scanner:
                 detectors.append(office.analyze_ooxml)
             elif pdf.is_pdf(ctx.data):
                 detectors.append(lambda c: pdf.analyze(c, member_scan, depth))
+            if deobfuscate and ctx.is_text:
+                # deobf walks all nested layers itself, so the layers it re-scans must not be decoded again
+                layer_scan = lambda m, d: self.content_findings(m, depth=d, deobfuscate=False)  # noqa: E731
+                detectors.append(lambda c: deobf.analyze(c, layer_scan, depth))
         findings: list[Finding] = []
         for detector in detectors:
             findings.extend(_run_detector(detector, ctx))

@@ -35,7 +35,10 @@ PowerShell, batch, VBS, shell, AppleScript, HTML), secret detection (always reda
 inspection, entropy, masquerading filenames, and host extras (NTFS ADS, SUID, xattrs). Archives (zip/jar/docx,
 tar, gz/bz2/xz) are scanned in memory, nested up to 3 deep, with zip-bomb, zip-slip and encrypted-executable checks.
 Office files get VBA/XLM macro, DDE, remote-template and embedded-object analysis (oletools). PDFs get
-JavaScript/OpenAction/Launch/EmbeddedFile analysis. On Windows, Authenticode (embedded or catalog) is verified
+JavaScript/OpenAction/Launch/EmbeddedFile analysis. Encoded payloads in scripts are decoded in memory and
+never run: base64 (incl. PowerShell `-EncodedCommand`), hex, `\x`/`%` escapes, char codes (`String.fromCharCode`,
+`[char]`, `Chr()`) and gzip/zlib/deflate, up to 5 layers and 1 MB. Each layer is re-scanned and the decode chain
+(e.g. `base64>utf-16>base64>deflate`) is shown in the finding. On Windows, Authenticode (embedded or catalog) is verified
 offline: a valid signature turns import/entropy heuristics into INFO, and a broken signature is HIGH.
 `rules update` adds the YARA Forge community pack (GPL-3.0, fetched at runtime and never bundled). Rules that hit the
 clean corpus are disabled automatically.

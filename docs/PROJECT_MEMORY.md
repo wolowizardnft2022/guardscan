@@ -28,6 +28,8 @@
 - Dev box: Windows 11, uv 0.11 picked managed CPython 3.12.11 for the venv; Ollama 0.40 installed.
 - yara-x 1.25: `Compiler.add_source(src, origin=)` keeps going after errors (broken rules are excluded, `errors()` lists them).
 
+- 2026-12-23 (M5) Deobfuscation keeps a decoded layer only if it is an executable or code-like printable text. It does not cap the candidates per file: padding with 64 junk tokens would hide a payload. The cost is bounded by the 1 MB decoded budget and by cheap rejection instead.
+
 ## Gotchas
 - yara-x scanners are "unsendable". Thread-local scanners got freed on another thread by the Python 3.14 GC (RuntimeError in gc). Now a fresh scanner is created per call (~50 us).
 - `Scanner.digest` and `YaraEngine.digest` were recomputed for every file. Caching them cut warm rescans by 30% on Windows and 9x on Linux.
@@ -69,6 +71,9 @@
 - GS-HOST-010 (SUID) claimed "outside system directories" but never checked. `/bin/mount` was flagged on Ubuntu runners.
 - GitHub's Windows runners run elevated; tests about permissions must not assume a normal user.
 - `os.urandom` test data can start with a real file signature (gzip is 2 bytes): use a fixed seed.
+
+- Python `re` patterns that start with a lookbehind or a group cannot skip ahead: the first deobf patterns ran at 3 MB/s. With a literal first character they are 30-100x faster. A forward `search()` bounded at +1 MB after a failed hint cost 5 s on large minified JS.
+- Windows Defender AMSI blocks a PowerShell *script* that contains download-cradle text, even one that only builds a string. Generate such test fixtures in Python; never work around AMSI.
 
 ## Open threads
 - T5.6 macOS `codesign` path has never run on a real Mac.
