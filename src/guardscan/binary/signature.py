@@ -48,11 +48,14 @@ def _macos(path: Path) -> Signature | None:
         return None
     if proc.returncode == 0:
         return Signature("valid", "codesign", _macos_signer(path))
-    message = (proc.stderr or "").strip().splitlines()[-1:] or [""]
-    if "not signed" in message[0]:
+    # Judge the whole message: for a fat binary the last line is just "In architecture: arm64e" (seen on a real
+    # macOS 26 runner), and the reason ("invalid signature (code or signature have been modified)") comes before it.
+    text = proc.stderr or ""
+    reasons = [line.strip() for line in text.splitlines() if line.strip() and not line.startswith("In architecture")]
+    if "not signed" in text:
         return Signature("unsigned")
-    tampered = any(k in message[0] for k in ("modified", "sealed resource", "invalid signature"))
-    return Signature("invalid" if tampered else "untrusted", "codesign", detail=message[0][:200])
+    tampered = any(k in text for k in ("modified", "sealed resource", "invalid signature"))
+    return Signature("invalid" if tampered else "untrusted", "codesign", detail=" | ".join(reasons)[:200])
 
 
 def _macos_signer(path: Path) -> str | None:
