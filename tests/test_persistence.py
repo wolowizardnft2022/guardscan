@@ -179,5 +179,8 @@ def test_real_windows_collector_and_acl_check() -> None:
     kinds = {e.kind for e in entries}
     assert {"service", "driver", "scheduled task"} <= kinds
     assert all(e.command for e in entries)
-    assert not persistence.dir_writable(Path(r"C:\Windows\System32"))  # needs a non-elevated test run
+    import ctypes
+
+    elevated = bool(ctypes.windll.shell32.IsUserAnAdmin())  # GitHub's Windows runners are elevated
+    assert persistence.dir_writable(Path(r"C:\Windows\System32")) is elevated
     assert persistence.dir_writable(Path.home())
