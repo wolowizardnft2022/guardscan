@@ -79,3 +79,6 @@ Source of truth: `SPEC.md` (approved 2026-12-23). Status: `[ ]` todo · `[~]` in
     real YARA Forge 20261220 pack (5,088 rules, reinstalled with its digest) → scan DEGRADED, exit 3. A byte-flipped
     compiled cache is rebuilt to the original bytes.
 - [x] T5.10 False-positive + speed pass from the real System32 scan (rule tightening, process pool, gc fix)
+- [x] T5.11 Polish: `guardscan --help | head` exited 120 with an Errno 22 traceback (Windows reports a closed pipe as
+  EINVAL). The console entry is now `cli:run` with a closed-pipe guard; verified with the installed exe.
+  `host`/`deps` summaries now say "autostart entries checked" / "lockfiles checked" instead of "files scanned".

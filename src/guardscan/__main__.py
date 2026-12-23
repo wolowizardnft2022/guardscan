@@ -1,4 +1,4 @@
-from guardscan.cli import app
+from guardscan.cli import run
 
 if __name__ == "__main__":  # also keeps spawned scan workers from re-running the CLI
-    app()
+    run()

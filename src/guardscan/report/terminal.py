@@ -129,8 +129,7 @@ def render(report: ScanReport, console: Console, *, min_severity: Severity, asci
     summary.append(sep)
     summary.append(f"CLEAN {counts['clean']}", style="green")
     stats = Text(
-        f"{report.files_scanned} files scanned ({report.files_cached} cached), {len(report.skipped)} skipped, "
-        f"{report.duration_ms / 1000:.2f}s - {report.root}",
+        f"{report.scanned_label()}, {len(report.skipped)} skipped, {report.duration_ms / 1000:.2f}s - {report.root}",
         style="dim",
     )
     console.print(Panel(Group(summary, stats), title="guardscan", title_align="left", box=table_box))

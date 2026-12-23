@@ -75,7 +75,7 @@ def render(report: ScanReport, min_severity: Severity = Severity.LOW) -> str:
         "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'\">"
         f"<title>guardscan report - {escape(report.root)}</title><style>{_CSS}</style></head><body>"
         f'<h1>guardscan report</h1><div class="meta">{escape(report.root)} &middot; {escape(report.started_at)} '
-        f"&middot; {report.files_scanned} files ({report.files_cached} cached), {len(report.skipped)} skipped, "
+        f"&middot; {escape(report.scanned_label())}, {len(report.skipped)} skipped, "
         f"{report.duration_ms / 1000:.2f}s &middot; guardscan {escape(__version__)}</div>"
         f'<div class="chips">{chips}</div>{warnings}{table}{ai}</body></html>'
     )
