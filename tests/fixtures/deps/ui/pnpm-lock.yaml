@@ -1,0 +1,27 @@
+lockfileVersion: '9.0'
+
+importers:
+  .:
+    dependencies:
+      react:
+        specifier: 18.2.0
+        version: 18.2.0
+
+packages:
+
+  '@babel/traverse@7.22.0':
+    resolution: {integrity: sha512-x}
+
+  react@18.2.0:
+    resolution: {integrity: sha512-y}
+
+  local-widgets@file:../widgets:
+    resolution: {directory: ../widgets, type: directory}
+
+snapshots:
+
+  '@babel/traverse@7.22.0':
+    dependencies:
+      debug: 4.3.4
+
+  react@18.2.0: {}

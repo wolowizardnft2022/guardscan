@@ -1,0 +1,5 @@
+# pinned
+ctx==0.2.6
+requests==2.19.0  # old
+Flask>=2.0
+git+https://git.acme.internal/acme/private-lib.git@v1#egg=private-lib

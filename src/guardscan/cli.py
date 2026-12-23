@@ -721,3 +721,68 @@ def rules_update(
         for name, why in sorted(manifest.disabled.items()):
             typer.echo(f"  {name}: {why}")
     typer.echo(f"rules: {community.community_dir(home)}")
+
+
+@app.command()
+def deps(
+    path: Annotated[Path, typer.Argument(exists=True, help="Project folder or a single lockfile.")] = Path(),
+    exclude: Annotated[list[str] | None, typer.Option("--exclude", "-x", help="Glob to skip (repeatable).")] = None,
+    fail_on: Annotated[str, typer.Option(help="Exit 1 if any finding is at/above this severity.")] = "high",
+    min_severity: Annotated[str, typer.Option(help="Hide findings below this severity.")] = "low",
+    json_out: Annotated[bool, typer.Option("--json", help="Print the JSON report to stdout.")] = False,
+    ascii_mode: Ascii = False,
+    data_dir: DataDir = None,
+) -> None:
+    """Check lockfiles against OSV.dev for malicious packages and known vulnerabilities.
+
+    Online: sends ecosystem + package name + exact version only. Packages from private registries, git or local
+    paths are never sent. Nothing is installed or executed.
+    """
+    from datetime import UTC, datetime
+
+    from guardscan import deps as deps_mod
+
+    threshold, floor = _severity(fail_on), _severity(min_severity)
+    out, err, ascii_safe = _consoles(ascii_mode)
+    home = resolve_data_dir(data_dir)
+    started = datetime.now(UTC)
+    with httpx.Client(headers={"User-Agent": "guardscan"}) as client:
+        osv = deps_mod.Osv(client, cache_dir=home / "cache" / "osv")
+        try:
+            with err.status("reading lockfiles...") as status:
+                result = deps_mod.check(path, osv, excludes=exclude or [], on_status=status.update)
+        except deps_mod.DepsError as exc:
+            raise _fail(err, str(exc)) from exc
+    finished = datetime.now(UTC)
+    err.print(
+        f"{len(result.results)} lockfile(s), {result.packages} package version(s) checked on OSV.dev "
+        "(name + version only)"
+    )
+    notes: list[str] = []
+    if result.private:
+        notes.append(f"{result.private} private/git/path package(s) not sent to OSV and not checked")
+    if result.unpinned:
+        notes.append(f"{result.unpinned} requirements line(s) without an exact == pin not checked")
+    report = ScanReport(
+        root=str(path.resolve()),
+        started_at=started.isoformat(timespec="seconds"),
+        finished_at=finished.isoformat(timespec="seconds"),
+        duration_ms=int((finished - started).total_seconds() * 1000),
+        files_total=len(result.results),
+        files_scanned=len(result.results),
+        files_cached=0,
+        results=result.results,
+        skipped=[],
+        warnings=notes + result.errors,
+        ruleset_digest="osv.dev",
+    )
+    if json_out:
+        sys.stdout.write(json_report.render(report, floor) + "\n")
+    else:
+        terminal.render(report, out, min_severity=floor, ascii_mode=ascii_safe)
+    if not result.results:
+        err.print(
+            "no lockfiles found (package-lock.json, yarn.lock, pnpm-lock.yaml, poetry.lock, uv.lock, "
+            "Pipfile.lock, requirements*.txt)"
+        )
+    raise typer.Exit(2 if result.errors and not result.results else exit_code(report, threshold))

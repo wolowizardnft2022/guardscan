@@ -144,3 +144,12 @@ def test_confirm_treats_eof_as_no(monkeypatch) -> None:
 
     monkeypatch.setattr(cli.typer, "confirm", eof)
     assert cli._confirm("Activate?") is False
+
+
+def test_deps_without_lockfiles_is_offline_and_clean(tmp_path: Path) -> None:
+    (tmp_path / "proj").mkdir()
+    (tmp_path / "proj" / "app.py").write_text("print('hi')\n")
+    result = run_cli(["deps", "proj", "--json"], tmp_path, tmp_path / "home")
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["findings"] == []
+    assert "no lockfiles found" in result.stderr

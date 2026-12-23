@@ -1,0 +1,14 @@
+{
+  "_meta": {},
+  "default": {
+    "jinja2": {
+      "version": "==2.10",
+      "hashes": []
+    },
+    "six": {
+      "version": "==1.16.0",
+      "hashes": []
+    }
+  },
+  "develop": {}
+}
