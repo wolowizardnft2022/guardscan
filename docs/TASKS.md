@@ -46,3 +46,14 @@ Source of truth: `SPEC.md` (approved 2026-12-23). Status: `[ ]` todo · `[~]` in
 - Tests: 191 pass + 4 skipped (Windows py3.12) and 192 pass + 2 skipped (Linux py3.14).
 - ruff is clean.
 - **Not yet observed:** a real GitHub Actions run, which needs a git remote, and macOS.
+
+## M5 — Hardening (proposed, awaiting approval; see SPEC §15)
+- [ ] T5.1 `rules update`: community YARA pack (verify licence/URL first), hash-verified, yara-x compat filter, FP gate
+- [ ] T5.2 Archive scanning in memory (zip/tar/gz family) with bomb/depth/member limits
+- [ ] T5.3 Office VBA macro (oletools) + PDF active-content analysis
+- [ ] T5.4 `deps`: lockfile parsing + live OSV.dev malicious-package/vuln lookup
+- [ ] T5.5 MalwareBazaar SHA-256 feed import (needs user's key)
+- [ ] T5.6 Authenticode / codesign verification feeding severity
+- [ ] T5.7 `host`: read-only persistence audit (Windows/macOS/Linux) + scan of referenced targets
+- [ ] T5.8 Multi-layer deobfuscation with decode-chain evidence
+- [ ] T5.9 Rule-pack integrity manifest

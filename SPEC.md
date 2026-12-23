@@ -300,3 +300,23 @@ Each milestone ends by running `pytest`, `ruff check` and a real `guardscan` run
 2. **`node_modules` and `.venv` are scanned by default**, since that is where supply-chain malware lives. They are slow on big trees; you can exclude them via `--exclude`/`.guardscanignore`. The alternative is to exclude them by default and add `--deep`.
 3. **Remote AI providers need an explicit `--provider`**, never an automatic fallback.
 4. **The default `--fail-on` is `high`.**
+
+## 15. M5 — Hardening (proposed, awaiting approval)
+
+**Scope note.** guardscan stays a static, on-demand, read-only scanner. It is not real-time protection or EDR and does not replace the OS antivirus. M5 closes the largest real detection gaps in that role. Every item is accepted only on **real** runs (no mocks or simulated environments as proof): real feeds and APIs, real files, and real CI runners.
+
+| # | Gap today | Change | Real acceptance check |
+|---|---|---|---|
+| 5.1 | Only 48 bundled YARA rules | `guardscan rules update` downloads a maintained community YARA pack (candidate: YARA Forge "core"; licence and URL confirmed before use) into `<data>/rules/community/`. It verifies the download hash and compiles with yara-x, skipping and listing incompatible rules. Rules are kept in the user data dir, never vendored. Clean-corpus FP gate: rules that hit clean files are disabled. | Real download; rule count before and after; clean corpus still 0 findings; self-scan clean; scan time reported. |
+| 5.2 | Malware inside archives is invisible | Recursive in-memory scanning of zip/jar/apk/whl/docx/xlsx, tar(.gz/.bz2/.xz), gz. Limits: depth 3, 10,000 members, 200 MB expanded, ratio > 100:1 flagged as a decompression bomb. Encrypted zip → INFO. Nothing is ever extracted to disk. | Real archives built from the real threat samples; a real zip bomb gets flagged, not expanded. |
+| 5.3 | Office macros / PDF JS not inspected | OLE + OOXML VBA extraction (`oletools`) with auto-exec + download/shell correlation; PDF `/JavaScript` `/OpenAction` `/Launch` `/EmbeddedFile` detection. | Real .docm/.xlsm made with real macro code (inert payload), real PDFs. |
+| 5.4 | No supply-chain check | `guardscan deps` reads lockfiles (package-lock.json, yarn.lock, pnpm-lock.yaml, requirements*.txt, poetry.lock, uv.lock, Pipfile.lock) and queries **OSV.dev** (free, no key) for known-malicious packages (`MAL-*` → CRITICAL) and vulnerabilities (by CVSS). Sends only package name and version. | Live OSV query on a real lockfile containing a published malicious package name and version (lockfile text only; nothing installed). |
+| 5.5 | Online hash intel untested live | `rules update --feeds` imports the abuse.ch MalwareBazaar recent SHA-256 export into `known_bad` (with auth key if required). | Live import (needs `GUARDSCAN_MB_KEY` from you); count imported. |
+| 5.6 | Unsigned vs signed binaries treated alike | Windows Authenticode check (WinVerifyTrust via ctypes) and macOS `codesign --verify` (read-only). Valid trusted signature → lowers FP-prone binary heuristics; invalid or tampered signature → HIGH. | Real signed system binaries (e.g. notepad.exe) verify; a byte-patched copy fails. |
+| 5.7 | Only files are checked | `guardscan host` (read-only) audits persistence: Windows Run/RunOnce keys, services, scheduled tasks, Startup folders; macOS LaunchAgents/Daemons; Linux systemd units, cron, shell rc files, ld.so.preload. Each referenced program/script is scanned with Layer 1. | Real run on this PC and on CI runners; every entry listed with its target and verdict. |
+| 5.8 | Deobfuscation is one layer deep | Iterative decoding (base64, hex, char-code, gzip/deflate, PowerShell `-enc`, JS `atob`/`String.fromCharCode`/`unescape`), up to 5 layers and 1 MB, all in memory and never executed; decoded layers are re-scanned. | Real multi-layer encoded samples detected with the decode chain shown as evidence. |
+| 5.9 | Rule packs could be tampered with | Bundled and community rule sets get a SHA-256 manifest checked at load; a mismatch → degraded (exit 3) with a warning. | Real edit of a rule file triggers the warning. |
+
+**Explicitly not in M5:** real-time or on-access scanning, kernel or driver components, process memory scanning, network monitoring, and auto-deletion. Downloading live malware to measure the detection rate is also out of scope on this machine (it would trigger Defender and risk infection); if you want it, it must be done in an isolated VM you provide.
+
+**New runtime deps:** `oletools` (5.3). Everything else uses the stdlib, httpx or ctypes.
