@@ -166,7 +166,8 @@ def test_closed_stdout_pipe_on_help_exits_quietly() -> None:
     assert proc.stdout is not None and proc.stderr is not None
     proc.stdout.close()
     err = proc.stderr.read()
-    assert proc.wait(timeout=60) == 0, err.decode(errors="replace")[-400:]
+    # Windows (EINVAL) is handled by cli.run -> 0. On POSIX click itself catches EPIPE and exits 1 by design.
+    assert proc.wait(timeout=60) == (0 if _sys.platform == "win32" else 1), err.decode(errors="replace")[-400:]
     assert b"Traceback" not in err and b"Errno" not in err
 
 
