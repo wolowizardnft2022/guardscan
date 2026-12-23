@@ -153,3 +153,39 @@ def test_deps_without_lockfiles_is_offline_and_clean(tmp_path: Path) -> None:
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)["findings"] == []
     assert "no lockfiles found" in result.stderr
+
+
+def test_closed_stdout_pipe_on_help_exits_quietly() -> None:
+    """`guardscan --help | head`: the reader closes the pipe before the help is written (Windows: EINVAL)."""
+    import subprocess
+    import sys as _sys
+
+    proc = subprocess.Popen(
+        [_sys.executable, "-m", "guardscan", "--help"], stdout=subprocess.PIPE, stderr=subprocess.PIPE
+    )
+    assert proc.stdout is not None and proc.stderr is not None
+    proc.stdout.close()
+    err = proc.stderr.read()
+    assert proc.wait(timeout=60) == 0, err.decode(errors="replace")[-400:]
+    assert b"Traceback" not in err and b"Errno" not in err
+
+
+def test_report_unit_label() -> None:
+    from guardscan.models import ScanReport
+
+    base = dict(
+        root="r",
+        started_at="s",
+        finished_at="f",
+        duration_ms=1,
+        files_total=3,
+        files_scanned=3,
+        files_cached=1,
+        results=[],
+        skipped=[],
+        ruleset_digest="d",
+    )
+    assert ScanReport(**base).scanned_label() == "3 files scanned (1 cached)"
+    host = ScanReport(**base, unit="autostart entries")
+    assert host.scanned_label() == "3 autostart entries checked"
+    assert "unit" not in host.model_dump()  # JSON report format unchanged

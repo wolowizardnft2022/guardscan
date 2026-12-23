@@ -78,5 +78,6 @@
 - Windows Defender AMSI blocks a PowerShell *script* that contains download-cradle text, even one that only builds a string. Generate such test fixtures in Python; never work around AMSI.
 
 ## Open threads
+- T5.5 MalwareBazaar feed import is waiting for the user's abuse.ch key (`GUARDSCAN_MB_KEY`).
 - T5.6 macOS `codesign` path has never run on a real Mac.
 - Acrobat's own PDFs (Dynamic stamps, PDFSigQFormalRep) still show GS-PDF-001 HIGH: they really run JS on open. 2 files; accepted.

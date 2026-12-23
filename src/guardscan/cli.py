@@ -799,6 +799,7 @@ def deps(
         skipped=[],
         warnings=notes + result.errors,
         ruleset_digest="osv.dev",
+        unit="lockfiles",
     )
     if json_out:
         sys.stdout.write(json_report.render(report, floor) + "\n")
@@ -848,6 +849,7 @@ def host(
         results=[FileResult(path=e.label, size=0, findings=e.findings) for e in entries],
         skipped=[],
         ruleset_digest=scanner.digest,
+        unit="autostart entries",
     )
     if json_out:
         payload = {
@@ -901,3 +903,15 @@ def host(
         err.print(f"{hidden} clean entries signed by the OS vendor hidden (--all to list them)")
     terminal.render(report, out, min_severity=floor, ascii_mode=ascii_safe)
     raise typer.Exit(exit_code(report, threshold))
+
+
+def run() -> None:
+    """Console entry point: `app()` plus a closed-pipe guard for output that has no exit code of its own
+    (`guardscan --help | head`). Commands with meaningful exit codes (scan) handle the closed pipe themselves."""
+    try:
+        app()
+    except OSError as exc:
+        if not _is_closed_pipe(exc):
+            raise
+        _silence_stdout()
+        sys.exit(EXIT_CLEAN)

@@ -89,6 +89,12 @@ class ScanReport(BaseModel):
     warnings: list[str] = Field(default_factory=list)
     ruleset_digest: str
     ai_triage: list[AiTriage] = Field(default_factory=list)
+    unit: str = Field(default="files", exclude=True)  # what results are: files, autostart entries, lockfiles
+
+    def scanned_label(self) -> str:
+        if self.unit == "files":
+            return f"{self.files_scanned} files scanned ({self.files_cached} cached)"
+        return f"{self.files_scanned} {self.unit} checked"
 
     def file_counts(self) -> dict[str, int]:
         """Files per highest severity; files with only INFO (or nothing) count as clean."""

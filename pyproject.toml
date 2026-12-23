@@ -20,7 +20,7 @@ dependencies = [
 ]
 
 [project.scripts]
-guardscan = "guardscan.cli:app"
+guardscan = "guardscan.cli:run"
 
 [dependency-groups]
 dev = ["ruff>=0.6"]
