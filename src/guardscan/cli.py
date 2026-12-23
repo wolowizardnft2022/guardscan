@@ -720,6 +720,14 @@ def fix(
 def rules_update(
     pack: Annotated[str, typer.Option(help="YARA Forge pack: core (default), extended or full.")] = "core",
     remove: Annotated[bool, typer.Option("--remove", help="Delete the installed community pack.")] = False,
+    feeds: Annotated[
+        bool,
+        typer.Option(
+            "--feeds",
+            help="Instead of the rule pack, import the MalwareBazaar recent SHA-256 export (last 48 h) into the "
+            "local known-bad list. Needs GUARDSCAN_MB_KEY.",
+        ),
+    ] = False,
     data_dir: DataDir = None,
 ) -> None:
     """Download + verify the YARA Forge community rule pack; rules that hit clean files are disabled."""
@@ -727,6 +735,9 @@ def rules_update(
 
     _, err, _ = _consoles(False)
     home = resolve_data_dir(data_dir)
+    if feeds:
+        _import_feeds(home, err)
+        return
     if remove:
         typer.echo("community pack removed" if community.remove(home) else "no community pack installed")
         return
@@ -745,6 +756,34 @@ def rules_update(
         for name, why in sorted(manifest.disabled.items()):
             typer.echo(f"  {name}: {why}")
     typer.echo(f"rules: {community.community_dir(home)}")
+
+
+def _import_feeds(home: Path, err: terminal.Console) -> None:
+    from guardscan import feeds
+
+    key = os.environ.get("GUARDSCAN_MB_KEY", "").strip()
+    if not key:
+        raise _fail(err, "GUARDSCAN_MB_KEY is not set (free abuse.ch Auth-Key: https://auth.abuse.ch/)")
+    with httpx.Client(headers={"User-Agent": "guardscan"}) as client:
+        try:
+            with err.status("downloading the MalwareBazaar recent export..."):
+                result = feeds.fetch_malwarebazaar(client, key, home / "cache" / "feeds")
+        except feeds.FeedError as exc:
+            raise _fail(err, f"{exc} (known-bad list unchanged)") from exc
+    if result.skipped:
+        typer.echo(f"MalwareBazaar fetched less than 5 minutes ago (export of {result.generated}); not fetched again")
+        return
+    db = open_db(home)
+    try:
+        added = db.add_known_bad(result.entries, source=feeds.MB_SOURCE)
+        total = db.known_bad_count()
+    finally:
+        db.close()
+    families = len({name for _, name in result.entries if name})
+    typer.echo(
+        f"MalwareBazaar export of {result.generated}: {len(result.entries)} hashes ({families} families), "
+        f"{added} new; known-bad list now {total}"
+    )
 
 
 @app.command()

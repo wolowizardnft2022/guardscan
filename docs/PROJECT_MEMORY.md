@@ -79,6 +79,8 @@
 
 - macOS: `codesign --verify` puts the reason first and "In architecture: arm64e" last, so parse all of stderr. Apple ships arm64e slices, not arm64: ask `lipo -archs` before thinning.
 
+- abuse.ch retired `bazaar.abuse.ch/export/...` on 2026-10-21 (HTTP 410). Exports are now at `mb-api.abuse.ch/v2/files/exports/<Auth-Key>/recent.csv`, with the key in the path, so never log that URL. The `get_info` API (v1, `Auth-Key` header) is unchanged.
+- The user's MalwareBazaar key is stored in the Windows *user* environment (`GUARDSCAN_MB_KEY`). Processes started before it was set (this Bash session) need it read from the registry.
+
 ## Open threads
-- T5.5 MalwareBazaar feed import is waiting for the user's abuse.ch key (`GUARDSCAN_MB_KEY`).
 - Acrobat's own PDFs (Dynamic stamps, PDFSigQFormalRep) still show GS-PDF-001 HIGH: they really run JS on open. 2 files; accepted.

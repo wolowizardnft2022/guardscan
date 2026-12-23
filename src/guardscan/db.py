@@ -212,6 +212,9 @@ class Database:
             )
             return self._conn.total_changes - before
 
+    def known_bad_count(self) -> int:
+        return int(self._query("SELECT COUNT(*) FROM known_bad")[0][0])
+
     def known_bad(self, hashes: list[str]) -> dict[str, sqlite3.Row]:
         found: dict[str, sqlite3.Row] = {}
         for i in range(0, len(hashes), _CHUNK):
