@@ -77,7 +77,8 @@
 - Python `re` patterns that start with a lookbehind or a group cannot skip ahead: the first deobf patterns ran at 3 MB/s. With a literal first character they are 30-100x faster. A forward `search()` bounded at +1 MB after a failed hint cost 5 s on large minified JS.
 - Windows Defender AMSI blocks a PowerShell *script* that contains download-cradle text, even one that only builds a string. Generate such test fixtures in Python; never work around AMSI.
 
+- macOS: `codesign --verify` puts the reason first and "In architecture: arm64e" last, so parse all of stderr. Apple ships arm64e slices, not arm64: ask `lipo -archs` before thinning.
+
 ## Open threads
 - T5.5 MalwareBazaar feed import is waiting for the user's abuse.ch key (`GUARDSCAN_MB_KEY`).
-- T5.6 macOS `codesign` path has never run on a real Mac.
 - Acrobat's own PDFs (Dynamic stamps, PDFSigQFormalRep) still show GS-PDF-001 HIGH: they really run JS on open. 2 files; accepted.
