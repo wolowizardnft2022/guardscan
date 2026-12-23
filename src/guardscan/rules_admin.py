@@ -121,8 +121,13 @@ def set_enabled(db: Database, data_dir: Path, name: str, enabled: bool) -> Path:
 
 def parse_hash_file(path: Path) -> list[tuple[str, str | None]]:
     """One SHA-256 per line, or a MalwareBazaar CSV export (sha256 + signature columns)."""
+    text = path.read_text(encoding="utf-8", errors="replace")
+    if "MalwareBazaar" in text[:400]:
+        from guardscan.feeds import _rows
+
+        return _rows(line for line in text.splitlines() if line and not line.startswith("#"))
     entries: list[tuple[str, str | None]] = []
-    for raw in path.read_text(encoding="utf-8", errors="replace").splitlines():
+    for raw in text.splitlines():
         line = raw.strip()
         if not line or line.startswith("#"):
             continue

@@ -59,7 +59,12 @@ Source of truth: `SPEC.md` (approved 2026-12-23). Status: `[ ]` todo · `[~]` in
   - Real (live api.osv.dev): 7 lockfile formats; event-stream 3.3.6, flatmap-stream 0.1.1, ua-parser-js 0.7.29
     and PyPI ctx 0.2.6 all CRITICAL malicious-package; captured traffic (63 requests) held no private/git/path
     names; guardscan's own uv.lock (41 packages) clean
-- [ ] T5.5 MalwareBazaar SHA-256 feed import (needs user's key)
+- [x] T5.5 MalwareBazaar SHA-256 feed import (`rules update --feeds`)
+  - Verified live with the user's key: export of 2026-12-23 15:03:52 UTC, 1,665 hashes / 69 families imported,
+    and an immediate re-run is skipped (5-min rule). Live `--online-hash`: a FormBook sample hash → malicious;
+    notepad.exe → not in MalwareBazaar. The key is found in no file in the data dir or repo.
+  - The old comma-splitting CSV parser misread 1 of the 1,665 real rows (a comma in a file name); both paths now
+    use the csv module.
 - [x] T5.6 Authenticode / codesign verification feeding severity
   - Windows done and verified for real (embedded + catalog, tamper → GS-SIG-001).
   - macOS verified for real on GitHub's macOS runners. Apple's `/bin/ls` is valid (signer "Software Signing"). A
