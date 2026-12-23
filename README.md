@@ -19,6 +19,7 @@ guardscan restore 3
 guardscan history [--show ID]
 guardscan rules list | test | disable NAME | enable NAME | import-hashes feed.csv
 guardscan rules update [--pack core|extended|full] [--remove]   # YARA Forge community pack, sha256-verified
+guardscan deps [PATH]                 # lockfiles vs OSV.dev: malicious packages + known vulns (name+version only)
 
 guardscan evolve                      # AI drafts YARA rules for AI-confirmed samples -> rule gate -> you confirm
 guardscan evolve --draft my.yar --target sample.ps1   # gate a hand-written rule the same way

@@ -55,7 +55,10 @@ Source of truth: `SPEC.md` (approved 2026-12-23). Status: `[ ]` todo · `[~]` in
 - [x] T5.3 Office VBA macro (oletools) + PDF active-content analysis
   - Real: 9 oletools sample docs + 7 valid generated PDFs classified as expected; FP pass over 771 installed
     PDF/Office files led to Launch-target grading and weak-indicator demotion (see PROJECT_MEMORY)
-- [ ] T5.4 `deps`: lockfile parsing + live OSV.dev malicious-package/vuln lookup
+- [x] T5.4 `deps`: lockfile parsing + live OSV.dev malicious-package/vuln lookup
+  - Real (live api.osv.dev): 7 lockfile formats; event-stream 3.3.6, flatmap-stream 0.1.1, ua-parser-js 0.7.29
+    and PyPI ctx 0.2.6 all CRITICAL malicious-package; captured traffic (63 requests) held no private/git/path
+    names; guardscan's own uv.lock (41 packages) clean
 - [ ] T5.5 MalwareBazaar SHA-256 feed import (needs user's key)
 - [~] T5.6 Authenticode / codesign verification feeding severity
   - Windows done and verified for real (embedded + catalog, tamper → GS-SIG-001). macOS `codesign` path written
