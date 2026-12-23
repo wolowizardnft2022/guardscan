@@ -82,7 +82,10 @@ def test_macos_modified_binary_is_invalid(tmp_path: Path) -> None:
 
     thin = tmp_path / "ls"
     # one architecture only, so the flipped byte is in the slice codesign verifies on this machine
-    subprocess.run(["/usr/bin/lipo", "-thin", platform.machine(), "/bin/ls", "-output", str(thin)], check=True)
+    archs = subprocess.run(["/usr/bin/lipo", "-archs", "/bin/ls"], capture_output=True, text=True, check=True)
+    # Apple ships arm64e (not arm64) slices on Apple silicon: pick the slice for this machine's CPU family
+    arch = next(a for a in archs.stdout.split() if a.startswith(platform.machine()))
+    subprocess.run(["/usr/bin/lipo", "-thin", arch, "/bin/ls", "-output", str(thin)], check=True)
     assert signature.verify(thin).status == "valid"  # type: ignore[union-attr]
     data = bytearray(thin.read_bytes())
     data[0x4000] ^= 0xFF  # a code page covered by the signature's page hashes
