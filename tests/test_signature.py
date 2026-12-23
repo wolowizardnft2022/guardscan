@@ -102,3 +102,12 @@ def test_macos_unsigned_file(tmp_path: Path) -> None:
     script.write_text("#!/bin/sh\necho hi\n", encoding="utf-8")
     sig = signature.verify(script)
     assert sig is not None and sig.status == "unsigned", sig
+
+
+def test_signed_macho_is_always_verified() -> None:
+    """A signed Mach-O must reach codesign even with no other findings, or tampering would go unseen."""
+    from tests.fixtures.builders import build_macho
+
+    assert signature.has_embedded_signature(build_macho(signed=True))
+    assert not signature.has_embedded_signature(build_macho(signed=False))
+    assert not signature.has_embedded_signature(b"\xcf\xfa\xed\xfe" + b"\x00" * 8)  # truncated: no crash

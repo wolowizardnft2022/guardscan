@@ -8,6 +8,7 @@ so a scan never goes online. macOS: `codesign --verify`. Other platforms: not av
 from __future__ import annotations
 
 import ctypes
+import struct
 import subprocess
 import sys
 from ctypes import wintypes
@@ -311,12 +312,30 @@ def _catalog(path: Path) -> Signature | None:
 # Capability heuristics (imports, section entropy, guardscan's own behaviour YARA rules such as "embeds a
 # schtasks /create command"): a validly signed binary is accountable to a certificate holder, so these become INFO.
 # Community malware-family rules and hash intelligence are never softened: known signed malware still trips them.
+_MACHO_MAGICS = frozenset(
+    {
+        b"\xca\xfe\xba\xbe",
+        b"\xca\xfe\xba\xbf",
+        b"\xce\xfa\xed\xfe",
+        b"\xcf\xfa\xed\xfe",
+        b"\xfe\xed\xfa\xce",
+        b"\xfe\xed\xfa\xcf",
+    }
+)
 SOFTENED_ENGINES = frozenset({"pe", "macho", "elf", "yara"})  # "yara" = guardscan's own behaviour rules only;
 # community malware-family rules are engine "yara-community" and are never softened.
 
 
 def has_embedded_signature(data: bytes) -> bool:
-    """True if a PE declares an Authenticode blob (security data directory)."""
+    """True if a PE declares an Authenticode blob (security data directory), or a Mach-O slice carries
+    LC_CODE_SIGNATURE. Such files are verified even without other findings, so tampering is always caught."""
+    if data[:4] in _MACHO_MAGICS:
+        from guardscan.binary import macho
+
+        try:
+            return any(sl.signed for sl in macho.parse(data))
+        except (ValueError, struct.error):
+            return False
     if len(data) < 0x40 or data[:2] != b"MZ":
         return False
     lfanew = int.from_bytes(data[0x3C:0x40], "little")
