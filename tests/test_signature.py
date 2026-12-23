@@ -52,7 +52,7 @@ def test_tampered_signed_file_is_invalid_and_flagged(tmp_path: Path) -> None:
 @windows
 def test_valid_signature_softens_capability_heuristics_only() -> None:
     path = SYSTEM32 / "kernel32.dll"
-    findings = [_finding("pe", Severity.HIGH), _finding("yara", Severity.HIGH)]
+    findings = [_finding("pe", Severity.HIGH), _finding("yara-community", Severity.HIGH)]
     out = signature.apply(path, "kernel32.dll", path.read_bytes(), findings)
     assert [f.severity for f in out] == [Severity.INFO, Severity.HIGH]
     assert "signed by Microsoft" in out[0].reason
