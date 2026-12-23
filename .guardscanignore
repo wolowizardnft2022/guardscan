@@ -1,0 +1,9 @@
+# guardscan scanning its own repository: detector code, rule sources, tests and the spec contain
+# indicator strings by design.
+src/guardscan
+tests
+SPEC.md
+docs
+.venv
+.pytest_cache
+.ruff_cache

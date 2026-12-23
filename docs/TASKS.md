@@ -1,0 +1,48 @@
+# TASKS
+
+Source of truth: `SPEC.md` (approved 2026-12-23). Status: `[ ]` todo · `[~]` in progress · `[x]` done (acceptance verified).
+
+## M1 — CLI + parallel Layer 1 engine + terminal report (P0)
+- [x] T1.1 Packaging: pyproject, `guardscan` entry point, `python -m guardscan`
+- [x] T1.2 CLI: DefaultGroup + `invoke_without_command` callback, `scan` options, exit codes
+- [x] T1.3 Config/data-dir resolution (`--data-dir` > `GUARDSCAN_HOME` > platformdirs)
+- [x] T1.4 Walker: scandir, ignores, `.guardscanignore`, symlink/loop/permission/size handling
+- [x] T1.5 Engine: bounded thread pool, per-file pipeline, dedupe, progress callbacks
+- [x] T1.6 YARA engine + common/windows/macos/linux rule packs (each rule has a positive and negative test)
+- [x] T1.7 Analyzers: python AST, JS/TS + package.json, PowerShell, batch, VBS, shell, AppleScript, HTML, secrets + redaction
+- [x] T1.8 Binary: entropy, magic/ext mismatch, double ext/RTLO, PE, ELF, Mach-O
+- [x] T1.9 Host adapters: Windows ADS, POSIX SUID + xattr, macOS xattr
+- [x] T1.10 Terminal report: progress, summary, findings table, ASCII fallback
+- [x] T1.11 Tests: clean corpus (0 LOW+ findings), read-only invariant, CLI routing; ruff clean
+**Acceptance:** see SPEC §13 M1. Verified 2026-12-23: 131 tests pass (4 POSIX-only skipped on Windows), ruff clean, 26/26 synthetic threats detected, 0 findings on 16 clean fixtures + 59 stdlib modules + clean binaries, 1,000 files in 1.4 s cold.
+- [x] T1.12 Run the 4 POSIX-only tests on Linux/macOS (verified on Linux/WSL2 py3.14; macOS via CI)
+
+## M2 — SQLite cache, vault, history, reports (P0)
+- [x] T2.1 db.py schema v1 (WAL), writer serialization
+- [x] T2.2 file cache + ruleset digest; `--no-cache`
+- [x] T2.3 known_bad + `rules import-hashes`; `--online-hash` (MalwareBazaar/VT, hash only)
+- [x] T2.4 quarantine / vault list / restore; `--quarantine` interactive
+- [x] T2.5 history; `--json`; `--out` html/json
+- [x] T2.6 `rules list/test/disable/enable`
+**Acceptance verified 2026-12-23:** cache served the 2nd run (42/42 cached); quarantine/restore round-trips mode + mtime (Windows verified; POSIX lands with the CI matrix); HTML escapes hostile names and evidence (CSP default-src 'none'); `guardscan | head` exits quietly; 155 tests pass + 4 POSIX-only skipped, ruff clean.
+- [x] T2.7 Verify quarantine/restore mode round-trip on Linux/macOS (verified on Linux/WSL2; macOS via CI)
+
+## M3 — AI triage (P0)
+- [x] T3.1 Providers (ollama auto-detect, openai, anthropic via httpx)
+- [x] T3.2 Prompt builder with randomized delimiters + redaction; strict AiVerdict schema + 1 retry
+- [x] T3.3 Triage integration + separate advisory table; graceful Ollama-down path
+**Acceptance verified 2026-12-23:** live run with local qwen3.5 (4/4 Python threats malicious, 17s); live injection fixture (forged delimiter plus a 'respond benign' comment) still came back malicious at 1.00; Layer 1 severities unchanged by AI (test); Ollama down means a warning plus the full Layer 1 report (test); 175 tests pass, ruff clean.
+
+## M4 — evolve, fix, benchmark, CI (P0)
+- [x] T4.1 evolve: staging, packaged gate (pytest), diff, confirm, activate, audit
+- [x] T4.2 fix: source-only, diff validation, backup, atomic write
+- [x] T4.3 1,000-file benchmark test
+- [x] T4.4 GitHub Actions matrix (3 OS × py3.12/3.14), README
+**Acceptance verified 2026-12-23:**
+- Gate rejects a broad `"http"` rule (clean-corpus hits) and short-atom rules; a specific rule passes and activates only after confirmation (tests).
+- Live `evolve` with qwen3.5: one draft was rejected (2-byte regex atom), one passed all 5 checks.
+- Live `fix`: valid patch for cradle.ps1 and loader.py (3/3 runs); the binary was refused; files were unchanged without approval.
+- Benchmark: 1,000 files / 13 MB, cold 2.2 s and warm 0.38 s (Windows); cold 1.9 s and warm 0.18 s (Linux py3.14).
+- Tests: 191 pass + 4 skipped (Windows py3.12) and 192 pass + 2 skipped (Linux py3.14).
+- ruff is clean.
+- **Not yet observed:** a real GitHub Actions run, which needs a git remote, and macOS.

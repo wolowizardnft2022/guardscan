@@ -1,0 +1,46 @@
+[project]
+name = "guardscan"
+version = "0.1.0"
+description = "Fast, static, read-only cross-platform malware and risky-code scanner."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+dependencies = [
+    "typer>=0.12",
+    "rich>=13.7",
+    "yara-x>=0.10",
+    "pefile>=2023.2.7",
+    "pyelftools>=0.31",
+    "macholib>=1.16",
+    "httpx>=0.27",
+    "pydantic>=2.7",
+    "platformdirs>=4.2",
+    "pytest>=8.0",
+]
+
+[project.scripts]
+guardscan = "guardscan.cli:app"
+
+[dependency-groups]
+dev = ["ruff>=0.6"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/guardscan"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "PTH", "BLE"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["bench: performance benchmark"]
+addopts = "-ra -m \"not bench\""
+pythonpath = ["."]
