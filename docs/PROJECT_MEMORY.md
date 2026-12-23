@@ -17,11 +17,12 @@
 - 2026-12-23 Severity by capability correlation: single weak signals are at most LOW; combinations escalate.
 
 - 2026-12-23 (M5) Processes replace threads for big scans (> 32 MB of uncached data). Measured on 300 real System32 DLLs: 12 threads = 1 thread (yara-x and the analyzers both hold the GIL). Each worker loads the compiled rules (~1 s), so small scans stay in-process. A broken pool falls back to in-process for the unfinished files.
-- 2026-12-23 (M5) A valid Authenticode/codesign signature softens only capability heuristics (engines pe/macho/elf) to INFO. YARA, community rules and hash intel are never softened, because known signed malware must still trip them. A present-but-invalid signature is GS-SIG-001 HIGH. Signatures are verified only when that can change a verdict (MEDIUM+ heuristic hit, or a PE that declares a signature), and only for real on-disk files, never archive members.
+- 2026-12-23 (M5, revised after real CI audits) A valid Authenticode/codesign signature softens capability heuristics to INFO: engines pe/macho/elf and guardscan's own behaviour YARA rules (engine `yara`, e.g. GS-WIN-021 on the Microsoft-signed Azure WaAppAgent.exe). Community malware-family rules (`yara-community`) and hash intel are never softened. Only a digest mismatch is GS-SIG-001 HIGH. Signatures are checked only when that can change a verdict, and only for real on-disk files.
 - 2026-12-23 (M5) Windows capability YARA rules (GS-WIN-001/002/020/022) skip PE files: a DLL's string table naming APIs or registry paths is not intent, and PEs are judged by real import parsing. GS-WIN-024 needs the attack form (`delete shadows /all /quiet`), not the help text in vssadmin.exe.mui.
 - 2026-12-23 (M5) `ANALYZERS_REVISION` in engine.py is part of the cache digest. Bump it whenever detection logic changes, or cached verdicts replay stale results.
 - 2026-12-23 (M5) `deps` never sends packages whose source is not the public npm or PyPI registry. Internal package names are sensitive, and OSV can't know them anyway.
 - 2026-12-23 (M5) `KNOWN_NOISY` in yara_engine.py disables community rules that were verified to hit legitimate software broadly. Each entry carries its evidence, and it applies to already-installed packs. First entry: CAPE_Hijackloaderstub, which matches every Squirrel.Windows launcher stub.
+- 2026-12-23 (M5) GS-PER-003 asks whether an *unprivileged* user could plant the missing target. When elevated, the check runs while impersonating a restricted token with Administrators deny-only. As root on POSIX it uses owner and mode bits. Elevated CI runners otherwise flagged every missing target.
 
 ## Environment facts
 - Dev box: Windows 11, uv 0.11 picked managed CPython 3.12.11 for the venv; Ollama 0.40 installed.
@@ -63,6 +64,11 @@
 - Task Scheduler `<Command>` can contain the arguments too (Adobe). Quote it only when the whole value ends in an executable extension.
 - `*.lnk.disabled` files in Startup never run (no handler), so they are listed as disabled.
 - Service ImagePath may omit `.exe` (`System32\\ibtsiva`); CreateProcess appends it.
+
+- Capability-string YARA rules must skip compiled binaries. Ubuntu's Go `snap-bootstrap` contains /dev/input + network strings (GS-LIN-001).
+- GS-HOST-010 (SUID) claimed "outside system directories" but never checked. `/bin/mount` was flagged on Ubuntu runners.
+- GitHub's Windows runners run elevated; tests about permissions must not assume a normal user.
+- `os.urandom` test data can start with a real file signature (gzip is 2 bytes): use a fixed seed.
 
 ## Open threads
 - T5.6 macOS `codesign` path has never run on a real Mac.

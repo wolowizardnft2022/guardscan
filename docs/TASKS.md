@@ -67,7 +67,9 @@ Source of truth: `SPEC.md` (approved 2026-12-23). Status: `[ ]` todo · `[~]` in
   - Real (this PC, non-elevated): 425 entries (14 Run, 2 RunOnce, 2 Winlogon, 163 drivers, 104 services, 132 tasks,
     8 startup items) in 16 s; 0 HIGH/CRITICAL; 2 LOW = tasks whose missing targets sit in user-writable folders.
     The first run gave a community-YARA HIGH on Wispr Flow's launcher; the same rule also matched signed GitHub
-    Desktop, so it is disabled as KNOWN_NOISY. Linux/macOS: real run on CI runners (ci.yml step)
+    Desktop, so it is disabled as KNOWN_NOISY.
+  - Real CI runner audits (ci.yml step): the first runs found false HIGHs on Ubuntu snapd and the Azure agent, and
+    plantable LOWs on elevated Windows. After the fixes: Linux 124 / macOS 18 / Windows 320 entries, all clean.
 - [ ] T5.8 Multi-layer deobfuscation with decode-chain evidence
 - [ ] T5.9 Rule-pack integrity manifest
 - [x] T5.10 False-positive + speed pass from the real System32 scan (rule tightening, process pool, gc fix)
