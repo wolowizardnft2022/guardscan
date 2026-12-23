@@ -22,7 +22,7 @@ from guardscan.binary import signature
 from guardscan.context import FileContext
 from guardscan.engine import Scanner
 from guardscan.models import FileResult, Finding, Severity
-from guardscan.persistence import parse
+from guardscan.persistence import acl, parse
 from guardscan.walker import WalkEntry
 
 ENGINE = "persistence"
@@ -98,33 +98,8 @@ def _plantable(target: str) -> bool:
 
 
 def dir_writable(folder: Path) -> bool:
-    """Can the current user create files in `folder`? Checked without writing anything.
-
-    Windows: os.access only looks at the read-only attribute (it says System32 is writable), so ask the kernel to
-    open the folder with FILE_ADD_FILE access, an ACL check that modifies nothing, and close the handle."""
-    if sys.platform != "win32":
-        return os.access(folder, os.W_OK | os.X_OK)
-    import ctypes
-    from ctypes import wintypes
-
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    kernel32.CreateFileW.restype = wintypes.HANDLE
-    kernel32.CreateFileW.argtypes = [
-        wintypes.LPCWSTR,
-        wintypes.DWORD,
-        wintypes.DWORD,
-        ctypes.c_void_p,
-        wintypes.DWORD,
-        wintypes.DWORD,
-        wintypes.HANDLE,
-    ]
-    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
-    file_add_file, share_all, open_existing, backup_semantics = 0x2, 0x7, 3, 0x02000000
-    handle = kernel32.CreateFileW(str(folder), file_add_file, share_all, None, open_existing, backup_semantics, None)
-    if handle in (None, wintypes.HANDLE(-1).value):
-        return False
-    kernel32.CloseHandle(handle)
-    return True
+    """Could an unprivileged user create files in `folder`? Checked without writing anything (see persistence.acl)."""
+    return acl.writable_by_unprivileged(folder)
 
 
 def _resolve_windows(program: str, args: str, env: dict[str, str]) -> str | None:

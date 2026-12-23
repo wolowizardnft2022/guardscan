@@ -53,4 +53,4 @@ jobs:
         run: |
           set +e; GUARDSCAN_HOME="$RUNNER_TEMP/gshome" uv run guardscan host --json > host.json; code=$?; set -e
           test "$code" -ne 2
-          uv run python -c "import collections, json; d = json.load(open('host.json')); e = d['entries']; print(d['platform'], len(e), 'entries', d['summary']); print(dict(collections.Counter(x['kind'] for x in e))); [print(' ', x['verdict'], x['kind'], x['name'], x['target']) for x in e if x['verdict'] != 'clean'][:40]"
+          uv run python -c "import collections, json; d = json.load(open('host.json')); e = d['entries']; print(d['platform'], len(e), 'entries', d['summary']); print(dict(collections.Counter(x['kind'] for x in e))); [print(' ', x['verdict'], x['kind'], x['name'], x['target'], [(f['rule_id'], f['reason'][:90]) for f in x['findings']]) for x in e if x['verdict'] != 'clean'][:40]"

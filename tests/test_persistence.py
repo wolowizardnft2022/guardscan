@@ -179,8 +179,7 @@ def test_real_windows_collector_and_acl_check() -> None:
     kinds = {e.kind for e in entries}
     assert {"service", "driver", "scheduled task"} <= kinds
     assert all(e.command for e in entries)
-    import ctypes
-
-    elevated = bool(ctypes.windll.shell32.IsUserAnAdmin())  # GitHub's Windows runners are elevated
-    assert persistence.dir_writable(Path(r"C:\Windows\System32")) is elevated
+    # The question is "could a non-admin plant a file?": False for System32 even on elevated CI runners.
+    assert not persistence.dir_writable(Path(r"C:\Windows\System32"))
+    assert not persistence.dir_writable(Path(r"C:\Program Files"))
     assert persistence.dir_writable(Path.home())

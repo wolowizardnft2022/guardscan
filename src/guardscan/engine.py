@@ -22,7 +22,7 @@ from guardscan.walker import WalkEntry, walk
 from guardscan.yara_engine import YaraEngine, load_engine
 
 HEAD_BYTES = 64 * 1024
-ANALYZERS_REVISION = 4  # bump whenever detection logic changes, so cached verdicts are recomputed
+ANALYZERS_REVISION = 5  # bump whenever detection logic changes, so cached verdicts are recomputed
 SIGNED_KINDS = frozenset({"pe", "macho", "macho-fat"})
 # The analyzers and yara-x both hold the GIL (measured: 12 threads = 1 thread on real DLLs), so big scans use
 # worker processes; each loads the compiled rules once (~1 s), which only pays off above this much new data.
