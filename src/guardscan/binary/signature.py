@@ -8,6 +8,7 @@ so a scan never goes online. macOS: `codesign --verify`. Other platforms: not av
 from __future__ import annotations
 
 import ctypes
+import struct
 import subprocess
 import sys
 from ctypes import wintypes
@@ -48,11 +49,14 @@ def _macos(path: Path) -> Signature | None:
         return None
     if proc.returncode == 0:
         return Signature("valid", "codesign", _macos_signer(path))
-    message = (proc.stderr or "").strip().splitlines()[-1:] or [""]
-    if "not signed" in message[0]:
+    # Judge the whole message: for a fat binary the last line is just "In architecture: arm64e" (seen on a real
+    # macOS 26 runner), and the reason ("invalid signature (code or signature have been modified)") comes before it.
+    text = proc.stderr or ""
+    reasons = [line.strip() for line in text.splitlines() if line.strip() and not line.startswith("In architecture")]
+    if "not signed" in text:
         return Signature("unsigned")
-    tampered = any(k in message[0] for k in ("modified", "sealed resource", "invalid signature"))
-    return Signature("invalid" if tampered else "untrusted", "codesign", detail=message[0][:200])
+    tampered = any(k in text for k in ("modified", "sealed resource", "invalid signature"))
+    return Signature("invalid" if tampered else "untrusted", "codesign", detail=" | ".join(reasons)[:200])
 
 
 def _macos_signer(path: Path) -> str | None:
@@ -308,12 +312,30 @@ def _catalog(path: Path) -> Signature | None:
 # Capability heuristics (imports, section entropy, guardscan's own behaviour YARA rules such as "embeds a
 # schtasks /create command"): a validly signed binary is accountable to a certificate holder, so these become INFO.
 # Community malware-family rules and hash intelligence are never softened: known signed malware still trips them.
+_MACHO_MAGICS = frozenset(
+    {
+        b"\xca\xfe\xba\xbe",
+        b"\xca\xfe\xba\xbf",
+        b"\xce\xfa\xed\xfe",
+        b"\xcf\xfa\xed\xfe",
+        b"\xfe\xed\xfa\xce",
+        b"\xfe\xed\xfa\xcf",
+    }
+)
 SOFTENED_ENGINES = frozenset({"pe", "macho", "elf", "yara"})  # "yara" = guardscan's own behaviour rules only;
 # community malware-family rules are engine "yara-community" and are never softened.
 
 
 def has_embedded_signature(data: bytes) -> bool:
-    """True if a PE declares an Authenticode blob (security data directory)."""
+    """True if a PE declares an Authenticode blob (security data directory), or a Mach-O slice carries
+    LC_CODE_SIGNATURE. Such files are verified even without other findings, so tampering is always caught."""
+    if data[:4] in _MACHO_MAGICS:
+        from guardscan.binary import macho
+
+        try:
+            return any(sl.signed for sl in macho.parse(data))
+        except (ValueError, struct.error):
+            return False
     if len(data) < 0x40 or data[:2] != b"MZ":
         return False
     lfanew = int.from_bytes(data[0x3C:0x40], "little")

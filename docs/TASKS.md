@@ -60,9 +60,12 @@ Source of truth: `SPEC.md` (approved 2026-12-23). Status: `[ ]` todo · `[~]` in
     and PyPI ctx 0.2.6 all CRITICAL malicious-package; captured traffic (63 requests) held no private/git/path
     names; guardscan's own uv.lock (41 packages) clean
 - [ ] T5.5 MalwareBazaar SHA-256 feed import (needs user's key)
-- [~] T5.6 Authenticode / codesign verification feeding severity
-  - Windows done and verified for real (embedded + catalog, tamper → GS-SIG-001). macOS `codesign` path written
-    but NOT yet run on a real Mac (CI macOS runs only the platform-neutral test)
+- [x] T5.6 Authenticode / codesign verification feeding severity
+  - Windows done and verified for real (embedded + catalog, tamper → GS-SIG-001).
+  - macOS verified for real on GitHub's macOS runners. Apple's `/bin/ls` is valid (signer "Software Signing"). A
+    byte-flipped arm64e slice is invalid → GS-SIG-001 HIGH. An unsigned script is unsigned. That run found two bugs,
+    now fixed: codesign's last stderr line is "In architecture: arm64e", which hid the "modified" reason, and signed
+    Mach-O files were only verified when they had other findings.
 - [x] T5.7 `host`: read-only persistence audit (Windows/macOS/Linux) + scan of referenced targets
   - Real (this PC, non-elevated): 425 entries (14 Run, 2 RunOnce, 2 Winlogon, 163 drivers, 104 services, 132 tasks,
     8 startup items) in 16 s; 0 HIGH/CRITICAL; 2 LOW = tasks whose missing targets sit in user-writable folders.

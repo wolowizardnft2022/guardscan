@@ -1,4 +1,4 @@
-"""Code-signature verification against the real OS (Windows: WinVerifyTrust). Skipped where not available."""
+"""Code-signature verification against the real OS (Windows: WinVerifyTrust, macOS: codesign). Skipped elsewhere."""
 
 from __future__ import annotations
 
@@ -63,3 +63,51 @@ def test_unsigned_pe_keeps_findings(tmp_path: Path) -> None:
     exe.write_bytes(b"MZ" + b"\x00" * 200)
     findings = [_finding("pe", Severity.HIGH)]
     assert signature.apply(exe, "x.exe", exe.read_bytes(), findings) == findings
+
+
+macos = pytest.mark.skipif(sys.platform != "darwin", reason="codesign needs macOS")
+
+
+@macos
+def test_macos_apple_binary_verifies() -> None:
+    sig = signature.verify(Path("/bin/ls"))
+    assert sig is not None and sig.status == "valid" and sig.kind == "codesign", sig
+    assert sig.signer and "Software Signing" in sig.signer, sig
+
+
+@macos
+def test_macos_modified_binary_is_invalid(tmp_path: Path) -> None:
+    import platform
+    import subprocess
+
+    thin = tmp_path / "ls"
+    # one architecture only, so the flipped byte is in the slice codesign verifies on this machine
+    archs = subprocess.run(["/usr/bin/lipo", "-archs", "/bin/ls"], capture_output=True, text=True, check=True)
+    # Apple ships arm64e (not arm64) slices on Apple silicon: pick the slice for this machine's CPU family
+    arch = next(a for a in archs.stdout.split() if a.startswith(platform.machine()))
+    subprocess.run(["/usr/bin/lipo", "-thin", arch, "/bin/ls", "-output", str(thin)], check=True)
+    assert signature.verify(thin).status == "valid"  # type: ignore[union-attr]
+    data = bytearray(thin.read_bytes())
+    data[0x4000] ^= 0xFF  # a code page covered by the signature's page hashes
+    thin.write_bytes(bytes(data))
+    sig = signature.verify(thin)
+    assert sig is not None and sig.status == "invalid", sig
+    out = signature.apply(thin, "ls", bytes(data), [])
+    assert [(f.rule_id, f.severity) for f in out] == [("GS-SIG-001", Severity.HIGH)]
+
+
+@macos
+def test_macos_unsigned_file(tmp_path: Path) -> None:
+    script = tmp_path / "x.sh"
+    script.write_text("#!/bin/sh\necho hi\n", encoding="utf-8")
+    sig = signature.verify(script)
+    assert sig is not None and sig.status == "unsigned", sig
+
+
+def test_signed_macho_is_always_verified() -> None:
+    """A signed Mach-O must reach codesign even with no other findings, or tampering would go unseen."""
+    from tests.fixtures.builders import build_macho
+
+    assert signature.has_embedded_signature(build_macho(signed=True))
+    assert not signature.has_embedded_signature(build_macho(signed=False))
+    assert not signature.has_embedded_signature(b"\xcf\xfa\xed\xfe" + b"\x00" * 8)  # truncated: no crash
