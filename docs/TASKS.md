@@ -63,7 +63,11 @@ Source of truth: `SPEC.md` (approved 2026-12-23). Status: `[ ]` todo · `[~]` in
 - [~] T5.6 Authenticode / codesign verification feeding severity
   - Windows done and verified for real (embedded + catalog, tamper → GS-SIG-001). macOS `codesign` path written
     but NOT yet run on a real Mac (CI macOS runs only the platform-neutral test)
-- [ ] T5.7 `host`: read-only persistence audit (Windows/macOS/Linux) + scan of referenced targets
+- [x] T5.7 `host`: read-only persistence audit (Windows/macOS/Linux) + scan of referenced targets
+  - Real (this PC, non-elevated): 425 entries (14 Run, 2 RunOnce, 2 Winlogon, 163 drivers, 104 services, 132 tasks,
+    8 startup items) in 16 s; 0 HIGH/CRITICAL; 2 LOW = tasks whose missing targets sit in user-writable folders.
+    The first run gave a community-YARA HIGH on Wispr Flow's launcher; the same rule also matched signed GitHub
+    Desktop, so it is disabled as KNOWN_NOISY. Linux/macOS: real run on CI runners (ci.yml step)
 - [ ] T5.8 Multi-layer deobfuscation with decode-chain evidence
 - [ ] T5.9 Rule-pack integrity manifest
 - [x] T5.10 False-positive + speed pass from the real System32 scan (rule tightening, process pool, gc fix)

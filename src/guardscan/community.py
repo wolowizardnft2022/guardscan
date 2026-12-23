@@ -19,7 +19,7 @@ import httpx
 
 from guardscan.gate.corpus import clean_files
 from guardscan.yara_engine import COMMUNITY_FILE as PACK_FILE
-from guardscan.yara_engine import yara_x
+from guardscan.yara_engine import KNOWN_NOISY, yara_x
 
 RELEASE_API = "https://api.github.com/repos/YARAHQ/yara-forge/releases/latest"
 PACKS = ("core", "extended", "full")
@@ -84,7 +84,7 @@ def update(data_dir: Path, client: httpx.Client, pack: str = "core") -> Manifest
     text = _extract(blob)
     count = len(_RULE_HEAD.findall(text))
     _compile(text)
-    disabled = fp_gate(text)
+    disabled = fp_gate(text) | {k: v for k, v in KNOWN_NOISY.items() if re.search(rf"\brule\s+{k}\b", text)}
     manifest = Manifest(
         source="YARA Forge (https://github.com/YARAHQ/yara-forge); per-rule licences in each rule's meta",
         pack=pack,

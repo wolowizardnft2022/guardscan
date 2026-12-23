@@ -21,6 +21,7 @@
 - 2026-12-23 (M5) Windows capability YARA rules (GS-WIN-001/002/020/022) skip PE files: a DLL's string table naming APIs or registry paths is not intent, and PEs are judged by real import parsing. GS-WIN-024 needs the attack form (`delete shadows /all /quiet`), not the help text in vssadmin.exe.mui.
 - 2026-12-23 (M5) `ANALYZERS_REVISION` in engine.py is part of the cache digest. Bump it whenever detection logic changes, or cached verdicts replay stale results.
 - 2026-12-23 (M5) `deps` never sends packages whose source is not the public npm or PyPI registry. Internal package names are sensitive, and OSV can't know them anyway.
+- 2026-12-23 (M5) `KNOWN_NOISY` in yara_engine.py disables community rules that were verified to hit legitimate software broadly. Each entry carries its evidence, and it applies to already-installed packs. First entry: CAPE_Hijackloaderstub, which matches every Squirrel.Windows launcher stub.
 
 ## Environment facts
 - Dev box: Windows 11, uv 0.11 picked managed CPython 3.12.11 for the venv; Ollama 0.40 installed.
@@ -57,6 +58,11 @@
 
 - OSV `MAL-*` ids miss the famous incidents. event-stream and ua-parser-js are GHSA records with CWE-506; ctx has only the summary "Embedded Malicious Code in ctx". The PYSEC record for ctx is not aliased to its GHSA, so it shows as a separate MEDIUM.
 - `str.lstrip("./")` strips characters, not a prefix (`.github` → `github`).
+
+- On Windows, `os.access(dir, W_OK)` checks only the read-only attribute: it calls System32 writable. Use CreateFileW(FILE_ADD_FILE, BACKUP_SEMANTICS); `persistence.dir_writable` does that.
+- Task Scheduler `<Command>` can contain the arguments too (Adobe). Quote it only when the whole value ends in an executable extension.
+- `*.lnk.disabled` files in Startup never run (no handler), so they are listed as disabled.
+- Service ImagePath may omit `.exe` (`System32\\ibtsiva`); CreateProcess appends it.
 
 ## Open threads
 - T5.6 macOS `codesign` path has never run on a real Mac.
