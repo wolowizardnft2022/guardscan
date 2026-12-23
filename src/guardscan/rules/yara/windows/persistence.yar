@@ -9,10 +9,10 @@ rule run_key_suspicious_payload {
     strings:
         $run = /CurrentVersion\\{1,2}Run(Once)?\b/ ascii wide nocase
         $p1 = /powershell[^\n]{0,60}-w(indowstyle)?\s+h(idden)?\b/ ascii wide nocase
-        $p2 = /\b(mshta|regsvr32|rundll32|wscript|cscript)(\.exe)?\s/ ascii wide nocase
+        $p2 = /\b(mshta|regsvr32|rundll32|wscript|cscript)(\.exe)?\s[^\n]{0,120}(%(appdata|temp|public)%|\\appdata\\|\\temp\\|https?:\/\/)/ ascii wide nocase
         $p3 = /%(appdata|temp|public)%\\[^\n]{1,80}\.(exe|vbs|js|ps1|bat|scr)/ ascii wide nocase
     condition:
-        $run and any of ($p*)
+        not uint16(0) == 0x5A4D and $run and any of ($p*)
 }
 
 rule scheduled_task_persistence {
@@ -45,7 +45,8 @@ rule wmi_event_subscription {
         $c = "CommandLineEventConsumer" ascii wide
         $b = "__FilterToConsumerBinding" ascii wide
     condition:
-        all of them
+        // scripts/MOF only: WMI's own DLLs and repository contain these class names by design
+        not uint16(0) == 0x5A4D and filesize < 5MB and all of them
 }
 
 rule defender_tampering {
@@ -72,10 +73,10 @@ rule shadow_copy_deletion {
         action = "Quarantine immediately and isolate the machine"
         platform = "windows"
     strings:
-        $vss = /vssadmin(\.exe)?\s+delete\s+shadows/ ascii wide nocase
+        $vss = /vssadmin(\.exe)?\s+delete\s+shadows\s+(\/all|\/for=\S+)\s+\/quiet/ ascii wide nocase
         $wmic = /wmic(\.exe)?\s+shadowcopy\s+delete/ ascii wide nocase
         $bcd = /bcdedit(\.exe)?\s[^\n]{0,40}recoveryenabled\s+no/ ascii wide nocase
-        $wbadmin = /wbadmin(\.exe)?\s+delete\s+catalog/ ascii wide nocase
+        $wbadmin = /wbadmin(\.exe)?\s+delete\s+catalog\s+-quiet/ ascii wide nocase
     condition:
         any of them
 }

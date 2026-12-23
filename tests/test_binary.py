@@ -94,5 +94,10 @@ def test_filename_tricks_and_disguise() -> None:
 
 
 def test_unknown_high_entropy_blob() -> None:
-    assert inspect("data.bin", os.urandom(10_000)) == {"GS-BIN-010": "low"}
+    assert inspect("data.bin", os.urandom(10_000)) == {"GS-BIN-010": "info"}  # plain data blob: informational only
     assert inspect("helper.py", b"\x00" + os.urandom(10_000)) == {"GS-BIN-010": "medium"}
+
+
+def test_dll_names_with_dots_are_not_lures() -> None:
+    assert "GS-BIN-002" not in inspect("Windows.Data.Pdf.dll", b"\x00" * 64)
+    assert inspect("invoice.pdf.exe", b"\x00" * 64).get("GS-BIN-002") == "high"

@@ -127,3 +127,30 @@ def test_broken_custom_rule_is_skipped_not_fatal(tmp_path: Path) -> None:
     eng = load_engine(tmp_path)
     assert any("bad.yar" in e for e in eng.errors)
     assert {f.rule_id for f in eng.match(_ctx("x zz-marker-zz"))} == {"CUSTOM-1"}
+
+
+def test_windows_tool_help_text_and_driver_inf_are_not_attacks() -> None:
+    from pathlib import Path
+
+    from guardscan.context import FileContext
+    from guardscan.yara_engine import load_engine
+
+    engine = load_engine(None)
+
+    def ids(name: str, data: bytes) -> set[str]:
+        return {f.rule_id for f in engine.match(FileContext(path=Path(name), display=name, data=data))}
+
+    help_text = "Delete Shadows /For=ForVolumeSpec [/Oldest | /All | /Shadow=ShadowId] [/Quiet]\n".encode("utf-16-le")
+    assert ids("vssadmin.exe.mui", b"MZ" + b"\x00" * 62 + b"vssadmin " + help_text) == set()
+    assert ids("wbadmin.txt", b"WBADMIN DELETE CATALOG [-quiet]\n") == set()
+    inf = (
+        b'[DDInstall.AddReg]\nHKLM,%RunOnce%,"MSPCLOCK",,"rundll32.exe streamci,StreamingDeviceSetup"\n'
+        b'[Strings]\nRunOnce = "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\RunOnce"\n'
+    )
+    assert ids("ks.inf", inf) == set()
+    pe_strings = b"MZ" + b"\x00" * 62 + b"SetWindowsHookExW GetAsyncKeyState GetForegroundWindow InternetOpenW"
+    assert ids("ieframe.dll", pe_strings) == set()
+    assert "GS-WIN-024" in ids("r.cmd", b"vssadmin.exe Delete Shadows /All /Quiet\n")
+    assert "GS-WIN-020" in ids(
+        "p.reg", rb'reg add HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v x /d "rundll32 %APPDATA%\x.dll,Go"'
+    )

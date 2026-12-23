@@ -43,14 +43,16 @@ class Finding(BaseModel):
     evidence: str
     reason: str
     action: str
+    member: str | None = None  # archive member path ("inner.zip!a/b.ps1") when found inside an archive
 
     @property
     def location(self) -> str:
+        where = f"{self.path}!{self.member}" if self.member else self.path
         if self.line is not None:
-            return f"{self.path}:{self.line}"
+            return f"{where}:{self.line}"
         if self.offset is not None:
-            return f"{self.path}@0x{self.offset:x}"
-        return self.path
+            return f"{where}@0x{self.offset:x}"
+        return where
 
 
 class FileResult(BaseModel):
