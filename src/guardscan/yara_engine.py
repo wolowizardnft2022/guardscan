@@ -10,6 +10,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import Any
 
+from guardscan import integrity
 from guardscan.context import FileContext, printable_bytes
 from guardscan.models import Finding, Severity
 
@@ -41,6 +42,8 @@ class YaraEngine:
     sources: list[RuleSource]
     errors: list[str] = field(default_factory=list)
     disabled: frozenset[str] = frozenset()  # community rule identifiers switched off by the local FP gate
+    integrity: list[str] = field(default_factory=list)  # rule files that no longer match their manifest
+    integrity_notes: list[str] = field(default_factory=list)
 
     @property
     def community_rules(self) -> int:
@@ -108,16 +111,22 @@ def load_engine(
 ) -> YaraEngine:
     sources = collect_sources(custom_dir)
     disabled: frozenset[str] = frozenset()
+    problems = integrity.check_bundled(BUNDLED_DIR)
+    notes: list[str] = []
     pack = community_dir / COMMUNITY_FILE if community_dir is not None else None
     if pack is not None and pack.is_file():
         sources.append(RuleSource(pack, COMMUNITY_NS, pack.read_text(encoding="utf-8"), False, community=True))
         disabled = _community_disabled(community_dir)  # type: ignore[arg-type]
+        pack_problems, notes = integrity.check_community(pack, pack.parent / "manifest.json")
+        problems += pack_problems
     if yara_x is None:
-        return YaraEngine(None, sources, ["yara-x is not installed: YARA engine unavailable"], disabled)
-    engine = YaraEngine(None, sources, [], disabled)
+        return YaraEngine(
+            None, sources, ["yara-x is not installed: YARA engine unavailable"], disabled, problems, notes
+        )
+    engine = YaraEngine(None, sources, [], disabled, problems, notes)
     has_pack = any(src.community for src in sources)  # bundled-only compiles in ms; only the big pack is cached
     cached = cache_dir / f"rules-{engine.digest[:32]}.yarx" if cache_dir is not None and has_pack else None
-    if cached is not None and cached.is_file():
+    if cached is not None and cached.is_file() and integrity.compiled_ok(cached):
         try:
             with cached.open("rb") as fh:
                 engine.rules = yara_x.Rules.deserialize_from(fh)
@@ -160,12 +169,13 @@ def _community_disabled(folder: Path) -> frozenset[str]:
 def _store_compiled(rules: Any, cache_dir: Path, target: Path) -> None:
     try:
         cache_dir.mkdir(parents=True, exist_ok=True)
-        for old in cache_dir.glob("rules-*.yarx"):
+        for old in [*cache_dir.glob("rules-*.yarx"), *cache_dir.glob("rules-*.yarx.sha256")]:
             old.unlink(missing_ok=True)
         tmp = target.with_suffix(".tmp")
         with tmp.open("wb") as fh:
             rules.serialize_into(fh)
         tmp.replace(target)
+        integrity.sidecar(target).write_text(integrity.file_digest_raw(target), encoding="ascii")
     except OSError:
         pass  # the cache is an optimisation only
 

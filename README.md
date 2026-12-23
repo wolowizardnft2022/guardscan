@@ -19,6 +19,7 @@ guardscan restore 3
 guardscan history [--show ID]
 guardscan rules list | test | disable NAME | enable NAME | import-hashes feed.csv
 guardscan rules update [--pack core|extended|full] [--remove]   # YARA Forge community pack, sha256-verified
+guardscan rules verify                                          # bundled + community rules vs their SHA-256 manifests
 guardscan deps [PATH]                 # lockfiles vs OSV.dev: malicious packages + known vulns (name+version only)
 guardscan host [--all] [--json]       # read-only autostart/persistence audit; scans what every entry runs
 

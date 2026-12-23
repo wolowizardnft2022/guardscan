@@ -74,5 +74,8 @@ Source of truth: `SPEC.md` (approved 2026-12-23). Status: `[ ]` todo · `[~]` in
   - Verified: 4 layered samples, each encoded and decoded back by a real tool (GNU gzip/base64, .NET DeflateStream,
     Node), are detected only after decoding. 0 findings on 40,014 real files (2.1 GB: Python stdlib, Windows scripts,
     installed apps' JS/JSON/HTML). Benchmark cold 2.5 s, the same as before T5.8.
-- [ ] T5.9 Rule-pack integrity manifest
+- [x] T5.9 Rule-pack integrity manifest
+  - Verified for real: editing `linux/keyloggers.yar` → `rules verify` TAMPERED, exit 3. Weakening a rule in a
+    real YARA Forge 20261220 pack (5,088 rules, reinstalled with its digest) → scan DEGRADED, exit 3. A byte-flipped
+    compiled cache is rebuilt to the original bytes.
 - [x] T5.10 False-positive + speed pass from the real System32 scan (rule tightening, process pool, gc fix)

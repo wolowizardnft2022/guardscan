@@ -30,6 +30,8 @@
 
 - 2026-12-23 (M5) Deobfuscation keeps a decoded layer only if it is an executable or code-like printable text. It does not cap the candidates per file: padding with 64 junk tokens would hide a payload. The cost is bounded by the 1 MB decoded budget and by cheap rejection instead.
 
+- 2026-12-23 (M5) A rule-integrity mismatch degrades the scan but still loads the rules. Refusing to load would let an attacker who edits one file switch YARA off entirely. Extra or weakened rules are reported either way.
+
 ## Gotchas
 - yara-x scanners are "unsendable". Thread-local scanners got freed on another thread by the Python 3.14 GC (RuntimeError in gc). Now a fresh scanner is created per call (~50 us).
 - `Scanner.digest` and `YaraEngine.digest` were recomputed for every file. Caching them cut warm rescans by 30% on Windows and 9x on Linux.
