@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import hashlib
+import json
+import re
 from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
@@ -14,6 +16,9 @@ from guardscan.models import Finding, Severity
 BUNDLED_DIR = Path(__file__).parent / "rules" / "yara"
 REQUIRED_META = ("id", "severity", "category", "description", "action", "platform")
 SCAN_TIMEOUT_S = 10
+COMMUNITY_NS = "community"
+COMMUNITY_FILE = "yara-forge.yar"
+_RULE_HEAD = re.compile(r"^(?:private\s+|global\s+)*rule\s+(\w+)", re.MULTILINE)
 
 try:
     import yara_x
@@ -27,6 +32,7 @@ class RuleSource:
     namespace: str
     text: str
     bundled: bool
+    community: bool = False
 
 
 @dataclass
@@ -34,6 +40,11 @@ class YaraEngine:
     rules: Any | None
     sources: list[RuleSource]
     errors: list[str] = field(default_factory=list)
+    disabled: frozenset[str] = frozenset()  # community rule identifiers switched off by the local FP gate
+
+    @property
+    def community_rules(self) -> int:
+        return sum(len(_RULE_HEAD.findall(src.text)) for src in self.sources if src.community)
 
     @property
     def available(self) -> bool:
@@ -45,6 +56,7 @@ class YaraEngine:
         for src in self.sources:
             h.update(src.namespace.encode())
             h.update(src.text.encode())
+        h.update("|".join(sorted(self.disabled)).encode())
         return h.hexdigest()
 
     def _scanner(self) -> Any:
@@ -71,7 +83,11 @@ class YaraEngine:
                     evidence="",
                 )
             ]
-        return [_to_finding(ctx, rule) for rule in results.matching_rules]
+        return [
+            _to_finding(ctx, rule)
+            for rule in results.matching_rules
+            if not (rule.namespace == COMMUNITY_NS and rule.identifier in self.disabled)
+        ]
 
 
 def collect_sources(custom_dir: Path | None) -> list[RuleSource]:
@@ -87,12 +103,28 @@ def collect_sources(custom_dir: Path | None) -> list[RuleSource]:
     return sources
 
 
-def load_engine(custom_dir: Path | None) -> YaraEngine:
+def load_engine(
+    custom_dir: Path | None, community_dir: Path | None = None, cache_dir: Path | None = None
+) -> YaraEngine:
     sources = collect_sources(custom_dir)
+    disabled: frozenset[str] = frozenset()
+    pack = community_dir / COMMUNITY_FILE if community_dir is not None else None
+    if pack is not None and pack.is_file():
+        sources.append(RuleSource(pack, COMMUNITY_NS, pack.read_text(encoding="utf-8"), False, community=True))
+        disabled = _community_disabled(community_dir)  # type: ignore[arg-type]
     if yara_x is None:
-        return YaraEngine(None, sources, ["yara-x is not installed: YARA engine unavailable"])
+        return YaraEngine(None, sources, ["yara-x is not installed: YARA engine unavailable"], disabled)
+    engine = YaraEngine(None, sources, [], disabled)
+    has_pack = any(src.community for src in sources)  # bundled-only compiles in ms; only the big pack is cached
+    cached = cache_dir / f"rules-{engine.digest[:32]}.yarx" if cache_dir is not None and has_pack else None
+    if cached is not None and cached.is_file():
+        try:
+            with cached.open("rb") as fh:
+                engine.rules = yara_x.Rules.deserialize_from(fh)
+            return engine
+        except (OSError, ValueError, RuntimeError):
+            cached.unlink(missing_ok=True)  # stale or corrupt: rebuild below
     compiler = yara_x.Compiler()
-    errors: list[str] = []
     kept: list[RuleSource] = []
     for src in sources:
         compiler.new_namespace(src.namespace)
@@ -102,8 +134,33 @@ def load_engine(custom_dir: Path | None) -> YaraEngine:
         except yara_x.CompileError as exc:
             if src.bundled:
                 raise  # a broken bundled rule is a bug, never silently degrade
-            errors.append(f"{src.path.name}: {exc}")
-    return YaraEngine(compiler.build(), kept, errors)
+            engine.errors.append(f"{src.path.name}: {exc}")
+    engine.sources = kept
+    engine.rules = compiler.build()
+    if cached is not None and not engine.errors:
+        _store_compiled(engine.rules, cache_dir, cached)  # type: ignore[arg-type]
+    return engine
+
+
+def _community_disabled(folder: Path) -> frozenset[str]:
+    try:
+        manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+        return frozenset(manifest.get("disabled", {}))
+    except (OSError, ValueError, AttributeError):
+        return frozenset()
+
+
+def _store_compiled(rules: Any, cache_dir: Path, target: Path) -> None:
+    try:
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        for old in cache_dir.glob("rules-*.yarx"):
+            old.unlink(missing_ok=True)
+        tmp = target.with_suffix(".tmp")
+        with tmp.open("wb") as fh:
+            rules.serialize_into(fh)
+        tmp.replace(target)
+    except OSError:
+        pass  # the cache is an optimisation only
 
 
 def _to_finding(ctx: FileContext, rule: Any) -> Finding:
@@ -118,6 +175,19 @@ def _to_finding(ctx: FileContext, rule: Any) -> Finding:
         evidence = printable_bytes(ctx.data[offset : offset + max(length, 1)])
         where = [f"{ident}@0x{off:x}" for off, _, ident in _first_per_pattern(hits)]
     description = str(meta.get("description", rule.identifier))
+    if rule.namespace == COMMUNITY_NS:
+        author = str(meta.get("author", "unknown author"))
+        return ctx.finding(
+            rule_id=f"YF-{rule.identifier}"[:120],
+            severity=community_severity(meta.get("score")),
+            category="community-yara",
+            engine="yara-community",
+            line=line,
+            offset=None if line is not None else offset,
+            evidence=evidence,
+            reason=f"{description} (YARA Forge rule by {author}) [matched {', '.join(where[:4])}]",
+            action="Quarantine and investigate; check the rule's reference for the threat it describes",
+        )
     return ctx.finding(
         rule_id=str(meta.get("id", f"{rule.namespace}.{rule.identifier}")),
         severity=_severity(meta.get("severity")),
@@ -136,6 +206,21 @@ def _first_per_pattern(hits: list[tuple[int, int, str]]) -> list[tuple[int, int,
     for hit in hits:
         seen.setdefault(hit[2], hit)
     return list(seen.values())
+
+
+def community_severity(score: object) -> Severity:
+    """YARA Forge 'score' (0-100) -> severity. Most rules score 70-75."""
+    try:
+        value = int(str(score))
+    except ValueError:
+        return Severity.MEDIUM
+    if value >= 90:
+        return Severity.CRITICAL
+    if value >= 75:
+        return Severity.HIGH
+    if value >= 60:
+        return Severity.MEDIUM
+    return Severity.LOW
 
 
 def _severity(raw: object) -> Severity:

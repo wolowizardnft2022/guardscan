@@ -2,7 +2,7 @@
 
 ## Decisions
 - 2026-12-23 SPEC approved with defaults: XOR-obfuscated vault, node_modules/.venv scanned by default, remote AI only via explicit `--provider`, `--fail-on high`.
-- 2026-12-23 Threads (not processes) for the worker pool. yara-x does ~800 MB/s; the Python analyzers are GIL-bound, so threads give ~1x. That is acceptable: 1,000 files take 1.4 s. Revisit a process pool in M4 for large trees.
+- 2026-12-23 [superseded by the M5 process-pool entry below] Threads (not processes) for the worker pool. yara-x does ~800 MB/s; the Python analyzers are GIL-bound, so threads give ~1x. That is acceptable: 1,000 files take 1.4 s. Revisit a process pool in M4 for large trees.
 - 2026-12-23 Own Mach-O parser instead of macholib (macholib only opens filenames, which would mean a second read and no in-memory tests).
 - 2026-12-23 CLI routing is done on argv in `GuardscanApp.__call__`, not via a Click group subclass. Tests drive the real entry point via `python -m guardscan` subprocesses, because typer's CliRunner bypasses `__call__`.
 - 2026-12-23 evolve: the model returns a schema (strings + condition from an allow-listed grammar) and guardscan renders the YARA text itself. Injected text can't add imports, includes, global rules or meta.
@@ -15,6 +15,11 @@
 - 2026-12-23 Host findings are never cached. ADS/SUID/xattr changes do not change content or mtime, so they always re-run on a cache hit.
 - 2026-12-23 Online hash lookups are limited to files that are flagged or binary (cap 200). Looking up every source file would burn API quota and leak a fingerprint of the codebase for no gain.
 - 2026-12-23 Severity by capability correlation: single weak signals are at most LOW; combinations escalate.
+
+- 2026-12-23 (M5) Processes replace threads for big scans (> 32 MB of uncached data). Measured on 300 real System32 DLLs: 12 threads = 1 thread (yara-x and the analyzers both hold the GIL). Each worker loads the compiled rules (~1 s), so small scans stay in-process. A broken pool falls back to in-process for the unfinished files.
+- 2026-12-23 (M5) A valid Authenticode/codesign signature softens only capability heuristics (engines pe/macho/elf) to INFO. YARA, community rules and hash intel are never softened, because known signed malware must still trip them. A present-but-invalid signature is GS-SIG-001 HIGH. Signatures are verified only when that can change a verdict (MEDIUM+ heuristic hit, or a PE that declares a signature), and only for real on-disk files, never archive members.
+- 2026-12-23 (M5) Windows capability YARA rules (GS-WIN-001/002/020/022) skip PE files: a DLL's string table naming APIs or registry paths is not intent, and PEs are judged by real import parsing. GS-WIN-024 needs the attack form (`delete shadows /all /quiet`), not the help text in vssadmin.exe.mui.
+- 2026-12-23 (M5) `ANALYZERS_REVISION` in engine.py is part of the cache digest. Bump it whenever detection logic changes, or cached verdicts replay stale results.
 
 ## Environment facts
 - Dev box: Windows 11, uv 0.11 picked managed CPython 3.12.11 for the venv; Ollama 0.40 installed.
@@ -42,6 +47,13 @@
 - A positional PATH on a Click group callback swallows subcommand names → DefaultGroup inserts `scan`.
 - `os.listxattr` does not exist on macOS → ctypes libc.
 - Real threat strings in repo fixtures get eaten by Windows Defender → build them at test time.
+- pefile `PE.close()` runs a full `gc.collect()` on every call: 17% of scan time on real DLLs. Not needed with `data=`.
+- Real System32 false positives came from guardscan's own rules, not YARA Forge (0 community hits at MEDIUM+).
+- PDF /Launch: HP manuals write `/F(...)` before `/S/Launch` and target e-mail addresses or URLs (78 real files). Grade by target.
+- olevba's "Hex Strings", "Register" etc. fire on ordinary spreadsheets (Office SOLVSAMP.XLS, CUDA calculator), and its AutoExec list includes control events (`_Click`) that need a user action.
+- `dedupe` once keyed on (line, offset, category) without `member`, so identical lines in two archive members collapsed into one finding. Fixed; test in test_archive.py.
+- `ruff format` rewrites code between scripted string-replace edits; re-read before a second replace, or the replace silently misses.
 
 ## Open threads
-- (none)
+- T5.6 macOS `codesign` path has never run on a real Mac.
+- Acrobat's own PDFs (Dynamic stamps, PDFSigQFormalRep) still show GS-PDF-001 HIGH: they really run JS on open. 2 files; accepted.

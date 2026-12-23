@@ -35,7 +35,9 @@ def _blob_entropy(ctx: FileContext) -> list[Finding]:
     return [
         ctx.finding(
             rule_id="GS-BIN-010",
-            severity=Severity.MEDIUM if disguised else Severity.LOW,
+            # Plain data blobs (catalogs, caches, compressed assets) are routinely high-entropy: INFO only.
+            # Measured on real System32: 4,525 LOW hits, none meaningful.
+            severity=Severity.MEDIUM if disguised else Severity.INFO,
             category="packer",
             engine="entropy",
             offset=0,

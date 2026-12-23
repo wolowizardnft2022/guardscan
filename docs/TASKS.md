@@ -46,3 +46,21 @@ Source of truth: `SPEC.md` (approved 2026-12-23). Status: `[ ]` todo · `[~]` in
 - Tests: 191 pass + 4 skipped (Windows py3.12) and 192 pass + 2 skipped (Linux py3.14).
 - ruff is clean.
 - **Not yet observed:** a real GitHub Actions run, which needs a git remote, and macOS.
+
+## M5 — Hardening (approved 2026-12; see SPEC §15)
+- [x] T5.1 `rules update`: community YARA pack (verify licence/URL first), hash-verified, yara-x compat filter, FP gate
+  - Real: YARA Forge core 20261220, 5,088 rules, sha256 verified, 0 disabled by FP gate, 8.9 s; compiled cache
+- [x] T5.2 Archive scanning in memory (zip/tar/gz family) with bomb/depth/member limits
+  - Real: nested zip, tar.gz, 512 MB bomb (not expanded), encrypted zip with .exe, zip-slip all detected
+- [x] T5.3 Office VBA macro (oletools) + PDF active-content analysis
+  - Real: 9 oletools sample docs + 7 valid generated PDFs classified as expected; FP pass over 771 installed
+    PDF/Office files led to Launch-target grading and weak-indicator demotion (see PROJECT_MEMORY)
+- [ ] T5.4 `deps`: lockfile parsing + live OSV.dev malicious-package/vuln lookup
+- [ ] T5.5 MalwareBazaar SHA-256 feed import (needs user's key)
+- [~] T5.6 Authenticode / codesign verification feeding severity
+  - Windows done and verified for real (embedded + catalog, tamper → GS-SIG-001). macOS `codesign` path written
+    but NOT yet run on a real Mac (CI macOS runs only the platform-neutral test)
+- [ ] T5.7 `host`: read-only persistence audit (Windows/macOS/Linux) + scan of referenced targets
+- [ ] T5.8 Multi-layer deobfuscation with decode-chain evidence
+- [ ] T5.9 Rule-pack integrity manifest
+- [x] T5.10 False-positive + speed pass from the real System32 scan (rule tightening, process pool, gc fix)

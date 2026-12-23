@@ -16,6 +16,7 @@ dependencies = [
     "pydantic>=2.7",
     "platformdirs>=4.2",
     "pytest>=8.0",
+    "oletools>=0.60",
 ]
 
 [project.scripts]
@@ -44,3 +45,4 @@ testpaths = ["tests"]
 markers = ["bench: performance benchmark"]
 addopts = "-ra -m \"not bench\""
 pythonpath = ["."]
+filterwarnings = ["ignore::DeprecationWarning:oletools.*"]  # olevba uses old pyparsing names at import

@@ -18,6 +18,7 @@ guardscan vault list
 guardscan restore 3
 guardscan history [--show ID]
 guardscan rules list | test | disable NAME | enable NAME | import-hashes feed.csv
+guardscan rules update [--pack core|extended|full] [--remove]   # YARA Forge community pack, sha256-verified
 
 guardscan evolve                      # AI drafts YARA rules for AI-confirmed samples -> rule gate -> you confirm
 guardscan evolve --draft my.yar --target sample.ps1   # gate a hand-written rule the same way
@@ -29,7 +30,13 @@ Unchanged files are served from a SQLite cache (`--no-cache` forces a rescan).
 Layer 1 runs locally and never executes, imports or modifies what it scans:
 YARA-X rules (common/Windows/macOS/Linux), a Python `ast` analyzer, script analyzers (JS/TS, package.json,
 PowerShell, batch, VBS, shell, AppleScript, HTML), secret detection (always redacted), PE/ELF/Mach-O
-inspection, entropy, masquerading filenames, and host extras (NTFS ADS, SUID, xattrs).
+inspection, entropy, masquerading filenames, and host extras (NTFS ADS, SUID, xattrs). Archives (zip/jar/docx,
+tar, gz/bz2/xz) are scanned in memory, nested up to 3 deep, with zip-bomb, zip-slip and encrypted-executable checks.
+Office files get VBA/XLM macro, DDE, remote-template and embedded-object analysis (oletools). PDFs get
+JavaScript/OpenAction/Launch/EmbeddedFile analysis. On Windows, Authenticode (embedded or catalog) is verified
+offline: a valid signature turns import/entropy heuristics into INFO, and a broken signature is HIGH.
+`rules update` adds the YARA Forge community pack (GPL-3.0, fetched at runtime and never bundled). Rules that hit the
+clean corpus are disabled automatically.
 
 Exit codes: `0` nothing at/above `--fail-on` · `1` findings · `2` usage error · `3` degraded scan (YARA unavailable).
 

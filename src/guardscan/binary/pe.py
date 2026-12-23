@@ -79,10 +79,9 @@ def inspect(ctx: FileContext) -> list[Finding]:
         pe.parse_data_directories(directories=_DIRS)
     except pefile.PEFormatError as exc:
         return [_f(ctx, "GS-PE-000", Severity.LOW, "anomaly", f"Malformed PE header: {exc}", "Review", offset=0)]
-    try:
-        return _checks(ctx, pe)
-    finally:
-        pe.close()
+    # No pe.close(): with data= there is no file handle, and pefile's close() runs a full gc.collect() per file
+    # (17% of scan time on real System32 DLLs).
+    return _checks(ctx, pe)
 
 
 def _checks(ctx: FileContext, pe: pefile.PE) -> list[Finding]:

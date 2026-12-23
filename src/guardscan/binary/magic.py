@@ -82,11 +82,13 @@ EXEC_EXTS = frozenset(
         ".cpl",
     }
 )
+# A lure needs an extension the user can double-click: a ".pdf.dll" (e.g. Windows.Data.Pdf.dll) is not one.
+LURE_EXTS = EXEC_EXTS - {".dll"}
 _DOUBLE_EXT = re.compile(
     r"\.("
     + "|".join(e[1:] for e in sorted(DECOY_EXTS))
     + r")\s*\.("
-    + "|".join(e[1:] for e in sorted(EXEC_EXTS))
+    + "|".join(e[1:] for e in sorted(LURE_EXTS))
     + r")$",
     re.IGNORECASE,
 )

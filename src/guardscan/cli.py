@@ -690,3 +690,34 @@ def fix(
     except (fixer.PatchError, OSError) as exc:
         raise _fail(err, str(exc)) from exc
     typer.echo(f"patched {file}; backup: {backup}")
+
+
+@rules_app.command("update")
+def rules_update(
+    pack: Annotated[str, typer.Option(help="YARA Forge pack: core (default), extended or full.")] = "core",
+    remove: Annotated[bool, typer.Option("--remove", help="Delete the installed community pack.")] = False,
+    data_dir: DataDir = None,
+) -> None:
+    """Download + verify the YARA Forge community rule pack; rules that hit clean files are disabled."""
+    from guardscan import community
+
+    _, err, _ = _consoles(False)
+    home = resolve_data_dir(data_dir)
+    if remove:
+        typer.echo("community pack removed" if community.remove(home) else "no community pack installed")
+        return
+    with httpx.Client(headers={"User-Agent": "guardscan"}) as client:
+        try:
+            with err.status(f"downloading and verifying YARA Forge '{pack}' pack..."):
+                manifest = community.update(home, client, pack)
+        except community.CommunityError as exc:
+            raise _fail(err, f"{exc} (existing rules unchanged)") from exc
+    typer.echo(
+        f"installed YARA Forge {manifest.pack} {manifest.release}: {manifest.rule_count} rules, "
+        f"sha256 {manifest.sha256[:16]}... verified"
+    )
+    if manifest.disabled:
+        typer.echo(f"disabled {len(manifest.disabled)} rule(s) that matched clean files:")
+        for name, why in sorted(manifest.disabled.items()):
+            typer.echo(f"  {name}: {why}")
+    typer.echo(f"rules: {community.community_dir(home)}")

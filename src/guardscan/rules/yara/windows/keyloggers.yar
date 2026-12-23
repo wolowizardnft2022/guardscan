@@ -14,7 +14,8 @@ rule win_keylogger_with_network {
         $n2 = /WSAStartup|URLDownloadToFile[AW]?/ ascii wide
         $n3 = /smtp\.|SmtpClient|UploadString|UploadFile/ ascii wide
     condition:
-        ($hook or $poll) and $fg and any of ($n*)
+        // PE binaries are judged by real import parsing (GS-PE-002); API names in a DLL's string table are not intent
+        not uint16(0) == 0x5A4D and ($hook or $poll) and $fg and any of ($n*)
 }
 
 rule win_keylogger_translation {
@@ -31,5 +32,5 @@ rule win_keylogger_translation {
         $xlate = /ToUnicode(Ex)?|ToAscii(Ex)?|MapVirtualKey[AW]?/ ascii wide
         $title = /GetWindowText[AW]?/ ascii wide
     condition:
-        ($hook or $poll) and $xlate and $title
+        not uint16(0) == 0x5A4D and ($hook or $poll) and $xlate and $title
 }

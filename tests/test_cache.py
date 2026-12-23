@@ -60,3 +60,13 @@ def test_schema_version_and_wal(data_dir: Path) -> None:
     finally:
         db.close()
     Database(data_dir / "guardscan.db").close()  # reopening an existing DB is a no-op migration
+
+
+def test_process_pool_matches_in_process(threat_dir: Path, data_dir: Path, monkeypatch) -> None:
+    in_process = engine.run(ScanConfig(root=threat_dir, data_dir=data_dir, workers=1, use_cache=False))
+    monkeypatch.setattr(engine, "PROCESS_THRESHOLD_BYTES", 0)
+    cfg = ScanConfig(root=threat_dir, data_dir=data_dir, workers=2, use_cache=False)
+    assert engine._process_count(cfg, [], {}, "", explicit_scanner=False) == 2
+    pooled = engine.run(cfg)
+    key = lambda r: [(f.location, f.rule_id, f.severity) for f in r.findings()]  # noqa: E731
+    assert key(pooled) == key(in_process) and pooled.files_scanned == in_process.files_scanned

@@ -5,13 +5,13 @@ from __future__ import annotations
 import math
 from collections import Counter
 
-SAMPLE_CHUNK = 64 * 1024
-SAMPLE_LIMIT = 1024 * 1024
+SAMPLE_CHUNK = 16 * 1024
+SAMPLE_LIMIT = 128 * 1024  # 8 x 16 KiB: plenty to tell >7.2 bits/byte apart
 PACKED_THRESHOLD = 7.2
 
 
 def shannon(data: bytes) -> float:
-    """Entropy in bits per byte (0..8). Inputs over 1 MiB are sampled in evenly spaced 64 KiB chunks."""
+    """Entropy in bits per byte (0..8). Inputs over 128 KiB are sampled in 8 evenly spaced 16 KiB chunks."""
     if not data:
         return 0.0
     if len(data) > SAMPLE_LIMIT:
