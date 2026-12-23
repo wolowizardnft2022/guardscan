@@ -224,6 +224,8 @@ def run(
     degraded = [] if scanner.yara.available else ["YARA engine unavailable (yara-x not importable)"]
     if scanner.yara.available:
         warnings += [f"custom rule file skipped: {err}" for err in scanner.yara.errors]
+    degraded += [f"rule integrity: {problem}" for problem in scanner.yara.integrity]
+    warnings += scanner.yara.integrity_notes
     results.sort(key=lambda r: r.path)
     return ScanReport(
         root=str(cfg.root.resolve()),

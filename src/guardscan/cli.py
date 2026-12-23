@@ -475,6 +475,30 @@ def rules_test(
     raise typer.Exit(EXIT_FINDINGS if failed else EXIT_CLEAN)
 
 
+@rules_app.command("verify")
+def rules_verify(data_dir: DataDir = None) -> None:
+    """Check bundled rules and the installed community pack against their SHA-256 manifests (exit 3 on mismatch)."""
+    from guardscan import integrity
+    from guardscan.yara_engine import BUNDLED_DIR, COMMUNITY_FILE
+
+    home = resolve_data_dir(data_dir)
+    problems = integrity.check_bundled(BUNDLED_DIR)
+    pack_problems, notes = integrity.check_community(
+        home / "rules" / "community" / COMMUNITY_FILE, home / "rules" / "community" / "manifest.json"
+    )
+    problems += pack_problems
+    bundled = len(list(BUNDLED_DIR.rglob("*.yar")))
+    for line in problems:
+        typer.echo(f"TAMPERED  {line}")
+    for line in notes:
+        typer.echo(f"NOTE      {line}")
+    if not problems:
+        typer.echo(f"OK  {bundled} bundled rule files match {integrity.MANIFEST_NAME}")
+        if (home / "rules" / "community" / COMMUNITY_FILE).is_file() and not notes:
+            typer.echo("OK  community pack matches the digest recorded at install")
+    raise typer.Exit(EXIT_DEGRADED if problems else EXIT_CLEAN)
+
+
 def _toggle(name: str, enabled: bool, data_dir: Path | None) -> None:
     _, err, _ = _consoles(False)
     home = resolve_data_dir(data_dir)

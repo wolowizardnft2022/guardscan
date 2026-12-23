@@ -17,6 +17,7 @@ from pathlib import Path
 
 import httpx
 
+from guardscan import integrity
 from guardscan.gate.corpus import clean_files
 from guardscan.yara_engine import COMMUNITY_FILE as PACK_FILE
 from guardscan.yara_engine import KNOWN_NOISY, yara_x
@@ -42,6 +43,7 @@ class Manifest:
     fetched_at: str
     rule_count: int
     disabled: dict[str, str] = field(default_factory=dict)  # rule identifier -> reason
+    rules_sha256: str = ""  # of the installed .yar text (CRLF->LF), checked on every load (integrity.check_community)
 
     @classmethod
     def load(cls, folder: Path) -> Manifest | None:
@@ -94,6 +96,7 @@ def update(data_dir: Path, client: httpx.Client, pack: str = "core") -> Manifest
         fetched_at=datetime.now(UTC).isoformat(timespec="seconds"),
         rule_count=count,
         disabled=disabled,
+        rules_sha256=integrity.text_digest(text),
     )
     folder = community_dir(data_dir)
     folder.mkdir(parents=True, exist_ok=True)
