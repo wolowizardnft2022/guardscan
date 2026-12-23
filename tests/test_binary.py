@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import random
 from pathlib import Path
 
 from guardscan import binary
@@ -94,8 +95,11 @@ def test_filename_tricks_and_disguise() -> None:
 
 
 def test_unknown_high_entropy_blob() -> None:
-    assert inspect("data.bin", os.urandom(10_000)) == {"GS-BIN-010": "info"}  # plain data blob: informational only
-    assert inspect("helper.py", b"\x00" + os.urandom(10_000)) == {"GS-BIN-010": "medium"}
+    # Fixed seed: os.urandom occasionally starts with a real file signature (gzip is just 2 bytes) and made this flaky.
+    blob = random.Random(20261223).randbytes(10_000)
+    assert magic.sniff(blob) is None
+    assert inspect("data.bin", blob) == {"GS-BIN-010": "info"}  # plain data blob: informational only
+    assert inspect("helper.py", b"\x00" + blob) == {"GS-BIN-010": "medium"}
 
 
 def test_dll_names_with_dots_are_not_lures() -> None:
